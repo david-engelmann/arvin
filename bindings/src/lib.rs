@@ -10,34 +10,43 @@
 //! library refusal becomes a Python exception carrying the
 //! same message text the command line prints, under a subclass
 //! of ArvinError picked by the error class of the refusal, so
-//! a Python caller can tell the classes apart the way a shell
-//! caller tells them apart by exit code.
+//! a Python caller tells each class apart by the subclass its
+//! refusal raises, and a shell caller tells the two caller
+//! error classes from the other four by exit code and the
+//! classes within each group apart by the message text.
 //!
 //! The surface the command line does not have is the
 //! instant. The command line reads the wall clock and offers no
 //! override, and the library takes the current instant as an
-//! argument to every operation but the log read. The binding
-//! mirrors the library exactly and takes the instant as ISO
-//! 8601 text on every such operation, parsed by the library
-//! parser, and it never invents a clock of its own. The log
-//! read judges no instant and takes none, here as in the
+//! argument to every operation but the log and runs reads. The
+//! binding mirrors the library exactly and takes the instant as
+//! ISO 8601 text on every such operation, parsed by the library
+//! parser, and it never invents a clock of its own. The log and
+//! runs reads judge no instant and take none, here as in the
 //! library.
 //!
 //! The register call returns the stored facts of the run it
-//! opens as a plain dictionary, the stage call returns its
+//! opens as a plain dictionary, the prove call records the
+//! proof and returns nothing, the stage call returns its
 //! report as a plain dictionary carrying the stage name,
 //! the reasons the command line prints under it, and the
 //! record the evaluation appended, and the stage_with_model
 //! call returns the same report for an evaluation that
 //! consulted a model under DM-20, the spend
 //! call returns the accumulated spend, the pull call returns
-//! the stage name, and the log call returns the decision
-//! records as plain dictionaries carrying every field the
-//! records stand in the state file with, the model fields
-//! among them. Those fields stand in the dictionaries exactly
-//! as they stand in the file, null in every record the
+//! the stage name, the runs call returns the standing summaries
+//! of every run in registration order, and the log call returns
+//! the decision records as plain dictionaries carrying every
+//! field the records stand in the state file with, the model
+//! fields among them. Those fields stand in the dictionaries
+//! exactly as they stand in the file, null in every record the
 //! deterministic calls write and carrying the consultation
-//! pattern of DM-17 in a record the model call appends.
+//! pattern of DM-17 in a record the model call appends. The
+//! binding also exposes the model constants MODEL_NAME,
+//! LEGACY_MODEL_NAME, and JUDGE_MODELS and the three pure codec
+//! functions detect_provider, format_provider_request, and
+//! normalize_provider_reply of DM-24, returning the canonical
+//! provider name and translated JSON strings.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -418,8 +427,8 @@ fn register(
     )
 }
 
-/// Record a progress proof for a run. The content of a proof
-/// is never judged in this slice.
+/// Record a progress proof for a run and return nothing. The
+/// content of a proof is never judged in this slice.
 ///
 /// The note argument is a short progress note and defaults to
 /// the empty note the command line records when no note is
@@ -690,12 +699,7 @@ fn timeout_argument(value: &Bound<'_, PyAny>) -> PyResult<Duration> {
     };
     if value.is_instance_of::<PyInt>() {
         let whole = integer_value(value)?;
-        return match &whole {
-            Value::Int(number) if *number >= 1 && *number <= u64::MAX as i128 => {
-                Ok(Duration::from_secs(*number as u64))
-            }
-            _ => Err(refusal(&whole)),
-        };
+        return arvin_core::judge_timeout_duration(&whole).map_err(to_py_error);
     }
     if value.is_instance_of::<PyFloat>() {
         let number: f64 = value.extract()?;
@@ -892,6 +896,20 @@ impl ModelTransport for PyModelTransport {
 /// carrying the stage name and its reasons and the record the
 /// evaluation appended, the same report the stage call
 /// returns.
+///
+/// `judge_model` pins the model the consultation stands pinned
+/// to, validated as a model identifier under DM-24, defaulting
+/// to `MODEL_NAME` when omitted, and refusing where neither
+/// `judge` nor `transport` stands named because a `fixture`
+/// dictionary carries its own model name. `transport` names a
+/// callable standing as the third judge form beside `judge` and
+/// `fixture`, with at most one form named on one call, invoked
+/// under the held lock with the parsed DM-21 request as a plain
+/// dictionary and returning the DM-21 reply body as a string,
+/// where a raised exception or a non-string return lands as
+/// `call failed`, a string trimming empty lands as `silence`,
+/// and an unencodable, oversized, or ungrammatical string lands
+/// as `malformed reply`.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 #[pyo3(signature = (state, run, now, judge = None, judge_args = None, judge_timeout = None, fixture = None, host_context = None, judge_model = None, transport = None))]
@@ -1158,6 +1176,11 @@ fn format_provider_request(
 }
 
 /// Normalize a raw System One provider response string into canonical DM-21 reply JSON.
+///
+/// Where `model` stands named it pins the reply's model, validated as a model
+/// identifier under DM-24, so the normalized body carries that name and a
+/// DM-21 passthrough reply naming a different model refuses, and where `model`
+/// stands absent the reply's own model name governs.
 #[pyfunction]
 #[pyo3(signature = (raw_reply, provider = None, model = None))]
 fn normalize_provider_reply(

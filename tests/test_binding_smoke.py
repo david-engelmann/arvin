@@ -1558,6 +1558,30 @@ def test_dm25_runs_binding_summaries_and_reentry_guard(tmp_path):
     assert "cannot re-enter" in re_seen[0]
     assert rep["appended"]["fallback_taken"] == "call failed"
 
+    # Re-entry guard covers all remaining state operations as well (DM-P160).
+    for op_name, re_call in [
+        ("register", lambda: arvin.register(re_state, "run-z", T_WARN)),
+        ("prove", lambda: arvin.prove(re_state, "run-a", T_WARN, note="re")),
+        ("spend", lambda: arvin.spend(re_state, "run-a", 1, T_WARN)),
+        ("pull", lambda: arvin.pull(re_state, "run-a", T_WARN)),
+        ("stage", lambda: arvin.stage(re_state, "run-a", T_WARN)),
+        ("log", lambda: arvin.log(re_state, "run-a")),
+    ]:
+        seen_op = []
+
+        def guard_probe(_payload, call=re_call):
+            try:
+                call()
+            except arvin.FailureError as exc:
+                seen_op.append(str(exc))
+                raise
+            return ""
+
+        rep_op = arvin.stage_with_model(re_state, "run-a", T_WARN, transport=guard_probe)
+        assert len(seen_op) == 1, op_name
+        assert "cannot re-enter" in seen_op[0], op_name
+        assert rep_op["appended"]["fallback_taken"] == "call failed", op_name
+
 
 def test_dm26_version_and_pep561_type_stubs(tmp_path):
     import ast
@@ -1611,4 +1635,45 @@ def test_dm26_version_and_pep561_type_stubs(tmp_path):
     assert declared - {"__all__"} == set(arvin.__all__)
     for name in arvin.__all__:
         assert hasattr(arvin, name), name
+
+    # Full PEP 561 stub parameter and return-annotation parity (DM-P169).
+    expected_stub_sigs = {
+        "register": (
+            ["state", "run", "now", "proof_interval", "missed_limit", "soft_ceiling", "hard_ceiling"],
+            "dict[str, Any]",
+        ),
+        "prove": (["state", "run", "now", "note"], "None"),
+        "spend": (["state", "run", "amount", "now"], "int"),
+        "pull": (["state", "run", "now"], "str"),
+        "stage": (["state", "run", "now"], "dict[str, Any]"),
+        "stage_with_model": (
+            [
+                "state",
+                "run",
+                "now",
+                "judge",
+                "judge_args",
+                "judge_timeout",
+                "fixture",
+                "host_context",
+                "judge_model",
+                "transport",
+            ],
+            "dict[str, Any]",
+        ),
+        "log": (["state", "run"], "list[dict[str, Any]]"),
+        "runs": (["state"], "list[dict[str, Any]]"),
+        "detect_provider": (["model"], "str"),
+        "format_provider_request": (["payload", "provider"], "str"),
+        "normalize_provider_reply": (["raw_reply", "provider", "model"], "str"),
+    }
+    stub_funcs = {
+        node.name: (
+            [arg.arg for arg in node.args.args],
+            ast.unparse(node.returns) if node.returns is not None else "",
+        )
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+    }
+    assert stub_funcs == expected_stub_sigs
 

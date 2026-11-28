@@ -147,11 +147,7 @@ fn keys_match(pairs: &[(String, Value)], expected: &[&str]) -> bool {
 // so the key stands present exactly once and the first match
 // is the only match.
 pub(crate) fn field<'a>(pairs: &'a [(String, Value)], key: &str) -> &'a Value {
-    pairs
-        .iter()
-        .find(|(name, _)| name.as_str() == key)
-        .map(|(_, item)| item)
-        .expect("a field the shape check has passed")
+    field_opt(pairs, key).expect("a field the shape check has passed")
 }
 
 pub(crate) fn field_opt<'a>(pairs: &'a [(String, Value)], key: &str) -> Option<&'a Value> {

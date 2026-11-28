@@ -93,6 +93,12 @@ pub fn detect_provider(model: &str) -> DecisionProvider {
     }
 }
 
+const CLOUDFLARE_MODEL_NAMES: [(&str, &str); 3] = [
+    ("@cf/cloudflare/clef", "clef"),
+    ("@cf/cloudflare/clef-flash", "clef-flash"),
+    ("@cf/cloudflare/clef-omni", "clef-omni"),
+];
+
 /// Resolve the JSON body model identifier sent inside a provider request payload.
 pub fn wire_model_name(provider: DecisionProvider, model: &str) -> String {
     match provider {
@@ -111,12 +117,10 @@ pub fn wire_model_name(provider: DecisionProvider, model: &str) -> String {
             .to_string(),
         DecisionProvider::Cloudflare => {
             let stripped = model.strip_prefix("cloudflare/").unwrap_or(model);
-            match stripped {
-                "@cf/cloudflare/clef" => "clef".to_string(),
-                "@cf/cloudflare/clef-flash" => "clef-flash".to_string(),
-                "@cf/cloudflare/clef-omni" => "clef-omni".to_string(),
-                other => other.to_string(),
-            }
+            CLOUDFLARE_MODEL_NAMES
+                .iter()
+                .find(|&&(route, _)| route == stripped)
+                .map_or_else(|| stripped.to_string(), |&(_, wire)| wire.to_string())
         }
     }
 }
@@ -124,12 +128,10 @@ pub fn wire_model_name(provider: DecisionProvider, model: &str) -> String {
 /// Resolve the Cloudflare Workers AI URL route identifier for a model name.
 pub fn cloudflare_route_model(model: &str) -> String {
     let stripped = model.strip_prefix("cloudflare/").unwrap_or(model);
-    match stripped {
-        "clef" => "@cf/cloudflare/clef".to_string(),
-        "clef-flash" => "@cf/cloudflare/clef-flash".to_string(),
-        "clef-omni" => "@cf/cloudflare/clef-omni".to_string(),
-        other => other.to_string(),
-    }
+    CLOUDFLARE_MODEL_NAMES
+        .iter()
+        .find(|&&(_, wire)| wire == stripped)
+        .map_or_else(|| stripped.to_string(), |&(route, _)| route.to_string())
 }
 
 fn valid_cloudflare_account_id(account_id: &str) -> bool {
@@ -162,14 +164,14 @@ fn valid_cloudflare_route(route: &str) -> bool {
 pub fn cloudflare_endpoint(account_id: &str, model: &str) -> Result<String> {
     if !valid_cloudflare_account_id(account_id) {
         return Err(Error::InvalidRequest(
-            "the Cloudflare account identifier contains invalid characters or is empty".to_string(),
+            "the Cloudflare account identifier is empty, stands over 128 bytes, or contains invalid characters".to_string(),
         ));
     }
     validate_model_id(model)?;
     let route = cloudflare_route_model(model);
     if !valid_cloudflare_route(&route) {
         return Err(Error::InvalidRequest(
-            "the Cloudflare model route contains disallowed path or query characters".to_string(),
+            "the Cloudflare model route is empty, begins or ends with a slash, or carries an empty, dot, or disallowed segment".to_string(),
         ));
     }
     Ok(format!(
@@ -323,7 +325,7 @@ pub fn format_provider_request(
     let wire_model = wire_model_name(resolved, model);
     if wire_model.is_empty() || wire_model.starts_with('/') || wire_model.ends_with('/') {
         return Err(Error::InvalidRequest(
-            "the judge model identifier resolves to an empty provider model name".to_string(),
+            "the judge model identifier resolves to a provider model name that is empty or begins or ends with a slash".to_string(),
         ));
     }
 
@@ -588,6 +590,8 @@ fn parse_choice_probabilities(raw: Option<&Value>) -> Result<Option<Vec<(String,
     }
     if let Value::Array(items) = raw_val {
         let mut out: Vec<(String, f64)> = Vec::with_capacity(items.len());
+        let mut seen: std::collections::HashSet<&str> =
+            std::collections::HashSet::with_capacity(items.len());
         for item in items {
             let ipairs = object_pairs(item).ok_or_else(|| {
                 Error::InvalidRequest(
@@ -602,7 +606,7 @@ fn parse_choice_probabilities(raw: Option<&Value>) -> Result<Option<Vec<(String,
                         "a provider choice probability entry carries no value label".to_string(),
                     )
                 })?;
-            if out.iter().any(|(existing, _)| existing == label) {
+            if !seen.insert(label) {
                 return Err(Error::InvalidRequest(
                     "the provider choice probabilities repeat a label".to_string(),
                 ));
@@ -821,17 +825,7 @@ pub fn normalize_provider_reply(
                     Value::Object(vec![("label".to_string(), Value::Null)]),
                 ),
             ];
-            if let Some(score_raw) = score_opt {
-                if let Some(raw_score) = extract_optional_zero_based_score(score_raw)? {
-                    out_pairs.push((
-                        "score".to_string(),
-                        Value::Object(vec![(
-                            "level".to_string(),
-                            Value::Int(score_to_level(raw_score)),
-                        )]),
-                    ));
-                }
-            }
+            append_optional_score(&mut out_pairs, score_opt)?;
             Ok(render_json(&Value::Object(out_pairs)))
         }
         Value::Str(label) if label == "other" => {
@@ -843,17 +837,7 @@ pub fn normalize_provider_reply(
                 ("model".to_string(), Value::Str(out_model)),
                 ("choice".to_string(), Value::Object(choice_pairs)),
             ];
-            if let Some(score_raw) = score_opt {
-                if let Some(raw_score) = extract_optional_zero_based_score(score_raw)? {
-                    out_pairs.push((
-                        "score".to_string(),
-                        Value::Object(vec![(
-                            "level".to_string(),
-                            Value::Int(score_to_level(raw_score)),
-                        )]),
-                    ));
-                }
-            }
+            append_optional_score(&mut out_pairs, score_opt)?;
             Ok(render_json(&Value::Object(out_pairs)))
         }
         Value::Str(label) if VERDICT_LABELS.contains(&label.as_str()) => {
@@ -892,4 +876,22 @@ pub fn normalize_provider_reply(
             "the provider verdict choice names an unknown label".to_string(),
         )),
     }
+}
+
+fn append_optional_score(
+    out_pairs: &mut Vec<(String, Value)>,
+    score_opt: Option<&Value>,
+) -> Result<()> {
+    if let Some(score_raw) = score_opt {
+        if let Some(raw_score) = extract_optional_zero_based_score(score_raw)? {
+            out_pairs.push((
+                "score".to_string(),
+                Value::Object(vec![(
+                    "level".to_string(),
+                    Value::Int(score_to_level(raw_score)),
+                )]),
+            ));
+        }
+    }
+    Ok(())
 }

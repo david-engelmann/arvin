@@ -110,6 +110,13 @@ def detect_provider(model: str) -> str:
     return "typesafe"
 
 
+CLOUDFLARE_MODEL_NAMES = (
+    ("@cf/cloudflare/clef", "clef"),
+    ("@cf/cloudflare/clef-flash", "clef-flash"),
+    ("@cf/cloudflare/clef-omni", "clef-omni"),
+)
+
+
 def wire_model_name(provider: str, model: str) -> str:
     if provider == "typesafe":
         return model.removeprefix("typesafe/")
@@ -122,24 +129,18 @@ def wire_model_name(provider: str, model: str) -> str:
         return model.removeprefix("perplexity/")
     if provider == "cloudflare":
         stripped = model.removeprefix("cloudflare/")
-        if stripped == "@cf/cloudflare/clef":
-            return "clef"
-        if stripped == "@cf/cloudflare/clef-flash":
-            return "clef-flash"
-        if stripped == "@cf/cloudflare/clef-omni":
-            return "clef-omni"
+        for route_name, wire_name in CLOUDFLARE_MODEL_NAMES:
+            if route_name == stripped:
+                return wire_name
         return stripped
     raise ValueError(f"unknown provider {provider}")
 
 
 def cloudflare_route_model(model: str) -> str:
     stripped = model.removeprefix("cloudflare/")
-    if stripped == "clef":
-        return "@cf/cloudflare/clef"
-    if stripped == "clef-flash":
-        return "@cf/cloudflare/clef-flash"
-    if stripped == "clef-omni":
-        return "@cf/cloudflare/clef-omni"
+    for route_name, wire_name in CLOUDFLARE_MODEL_NAMES:
+        if wire_name == stripped:
+            return route_name
     return stripped
 
 
@@ -159,7 +160,7 @@ def validate_https_url(url: str) -> str:
     if port is not None and not (1 <= port <= 65535):
         raise ValueError("endpoint URL port stands outside 1 through 65535")
     if any(ord(ch) <= 0x20 or ord(ch) >= 0x7F for ch in url):
-        raise ValueError("endpoint URL contains whitespace or control characters")
+        raise ValueError("endpoint URL contains whitespace, control, or non-ASCII characters")
     return url
 
 
@@ -230,7 +231,7 @@ def format_provider_request(doc: dict[str, object], provider: str, model: str) -
 
     wire_model = wire_model_name(provider, model)
     if not wire_model or wire_model.startswith("/") or wire_model.endswith("/"):
-        raise ValueError("model identifier resolves to an empty provider model name")
+        raise ValueError("model identifier resolves to a provider model name that is empty or begins or ends with a slash")
 
     verdict_q = {
         "type": "choice",

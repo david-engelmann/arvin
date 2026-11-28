@@ -30,7 +30,8 @@ cargo run --locked --bin codepoint_scan -- .
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
-python3 -m venv .venv && .venv/bin/pip install maturin && .venv/bin/maturin develop --manifest-path bindings/Cargo.toml
+python3 -m venv .venv && .venv/bin/pip install maturin pytest && .venv/bin/maturin develop --manifest-path bindings/Cargo.toml
+.venv/bin/python -m pytest tests/test_binding_smoke.py tests/test_binding_replay.py
 ```
 
 ## Copy, typography, and sanitization rules

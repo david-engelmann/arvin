@@ -1,13 +1,20 @@
 """arvin, the staged kill switch for agent runs with a Rust core.
 
 This package is the thin Python face of the arvin library.
-Each function calls the library and returns the facts the
-command line reports, as plain dictionaries where the facts
+Each state operation calls the library and returns the facts
+the command line reports, as plain dictionaries where the facts
 carry names, and a refusal from the switch raises a subclass
 of ArvinError carrying the same message text the command line
-prints. An argument of the wrong Python type raises TypeError
-instead, a boolean where a number belongs among them, as
-Python convention holds.
+prints. The package also carries the model constants
+MODEL_NAME, LEGACY_MODEL_NAME, and JUDGE_MODELS and the three
+pure codec functions detect_provider, format_provider_request,
+and normalize_provider_reply of DM-24, which translate between
+the canonical DM-21 payload and a provider's wire form and
+report no command line facts. An argument of the wrong Python
+type raises TypeError instead, a boolean where a number belongs
+among them, as Python convention holds, except judge_args and
+fixture on stage_with_model, whose structured shapes answer
+InvalidRequestError.
 InvalidNameError covers a run id in the wrong shape,
 InvalidRequestError a request value that is not usable,
 NotFoundError a run missing from the state file, RefusalError
@@ -16,10 +23,11 @@ state file that cannot be read as recorded, and FailureError
 a failure of the machine under the state file, mirroring the
 error classes of the library itself.
 
-Every operation except log and runs takes the current instant
-as ISO 8601 text the library parses, exactly as the library
-takes it, and no call reads a clock of its own. The register
-call returns the stored facts of the run it opens, the stage
+Every state operation except log and runs takes the current
+instant as ISO 8601 text the library parses, exactly as the
+library takes it, and no call reads a clock of its own. The
+register call returns the stored facts of the run it opens,
+the prove call records the proof and returns nothing, the stage
 call returns the stage name and its reasons and the record
 the evaluation appended, standing null where it appended
 none, the stage_with_model call returns the same report for

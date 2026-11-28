@@ -36,8 +36,9 @@
 //!
 //! The helper is expected to leave two captures per attempt in
 //! CAPTURE_DIR, named CASE.STEP.library-payload.json and
-//! CASE.STEP.reply.json, where STEP is record-a1, record-a2,
-//! evaluate-a1, evaluate-a2, or verify for the mode and attempt.
+//! CASE.STEP.reply.json, where STEP is record-a1 or record-a2,
+//! evaluate-a1 or evaluate-a2, or verify-a1 or verify-a2, for
+//! the mode and the attempt.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -380,6 +381,14 @@ struct Attempt {
 /// Judge one case once against a fresh document, retrying one
 /// transport class failure on a second fresh document. Every
 /// consultation is counted in the returned total.
+fn step_name(step_prefix: &str, attempt: usize) -> String {
+    format!("{step_prefix}-a{attempt}")
+}
+
+fn capture_file_path(capture_dir: &Path, case_id: &str, step: &str, suffix: &str) -> PathBuf {
+    capture_dir.join(format!("{case_id}.{step}.{suffix}"))
+}
+
 fn judge_case(
     case: &Case,
     work_dir: &Path,
@@ -389,7 +398,7 @@ fn judge_case(
     step_prefix: &str,
 ) -> Result<Attempt, String> {
     for attempt in 1..=2usize {
-        let step = format!("{step_prefix}-a{attempt}");
+        let step = step_name(step_prefix, attempt);
         let state_path = work_dir.join(format!("{}-{step}.json", case.id));
         let switch = build_document(case, &state_path)?;
         let (stage, streak) = standing_facts(&state_path, &case.run_id)?;
@@ -414,7 +423,7 @@ fn judge_case(
                 Some(&case.context),
             )
             .map_err(|error| format!("{}: judgment failed: {}", case.id, error.message()))?;
-        let payload_path = capture_dir.join(format!("{}.{}.library-payload.json", case.id, step));
+        let payload_path = capture_file_path(capture_dir, &case.id, &step, "library-payload.json");
         let (p_stage, p_warranted, p_missed, p_streak) = payload_facts(&payload_path)?;
         if p_stage != case.stage_before
             || p_warranted != case.warranted
@@ -626,10 +635,10 @@ fn run_batch(
         };
         total_calls += attempt.calls;
         let attempts = attempt.calls;
-        let step = format!("{step_prefix}-a{attempts}");
+        let step = step_name(step_prefix, attempts);
         if mode == "record" {
-            let payload = capture_dir.join(format!("{}.{}.library-payload.json", case.id, step));
-            let reply = capture_dir.join(format!("{}.{}.reply.json", case.id, step));
+            let payload = capture_file_path(capture_dir, &case.id, &step, "library-payload.json");
+            let reply = capture_file_path(capture_dir, &case.id, &step, "reply.json");
             if let Err(error) = std::fs::copy(
                 &payload,
                 out_path.join("requests").join(format!("{}.json", case.id)),

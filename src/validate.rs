@@ -106,7 +106,8 @@ pub fn validate_missed_proof_limit(value: &Value) -> Result<i64> {
 }
 
 /// A ceiling as a registration value, unset or a nonnegative
-/// integer of at most the spend bound.
+/// integer of at most the spend bound. The field argument is the
+/// field's prose name and stands in the refusal as passed.
 pub fn validate_ceiling(value: &Value, field: &str) -> Result<Option<i64>> {
     if matches!(value, Value::Null) {
         return Ok(None);
