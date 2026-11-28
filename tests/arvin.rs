@@ -5772,6 +5772,21 @@ fn dm24_provider_wire_codecs_round_trip_all_five_providers() {
             "cloudflare_endpoint must reject ({bad_acct:?}, {bad_model:?})"
         );
     }
+    assert!(cloudflare_endpoint(&"a".repeat(128), "clef").is_ok());
+    match cloudflare_endpoint(&"a".repeat(129), "clef") {
+        Err(Error::InvalidRequest(msg)) => assert_eq!(
+            msg,
+            "the Cloudflare account identifier is empty, stands over 128 bytes, or contains invalid characters"
+        ),
+        other => panic!("expected InvalidRequest for 129-byte account id, got {other:?}"),
+    }
+    match cloudflare_endpoint("synthetic-acct", "cloudflare/a/./b") {
+        Err(Error::InvalidRequest(msg)) => assert_eq!(
+            msg,
+            "the Cloudflare model route is empty, begins or ends with a slash, or carries an empty, dot, or disallowed segment"
+        ),
+        other => panic!("expected InvalidRequest for dot segment route, got {other:?}"),
+    }
     assert_eq!(
         wire_model_name(DecisionProvider::Google, "models/gemini-decision-1"),
         "gemini-decision-1"
@@ -5805,6 +5820,13 @@ fn dm24_provider_wire_codecs_round_trip_all_five_providers() {
             format_provider_request(&payload_for(prefix_only), None).is_err(),
             "prefix-only model {prefix_only} must refuse"
         );
+    }
+    match format_provider_request(&payload_for("jev-1.14.0/"), None) {
+        Err(Error::InvalidRequest(msg)) => assert_eq!(
+            msg,
+            "the judge model identifier resolves to a provider model name that is empty or begins or ends with a slash"
+        ),
+        other => panic!("expected InvalidRequest for trailing-slash wire model, got {other:?}"),
     }
 
     // 1. TypeSafe request + half-away-from-zero rounding across odd and even half-integers.
@@ -6341,6 +6363,25 @@ fn dm24_example_decision_judge_dry_run_matches_provider_codecs() {
             .unwrap();
         assert!(!http_out.status.success(), "bad url {bad_url} must fail");
     }
+
+    let non_ascii_out = Command::new(python_bin)
+        .arg(&script)
+        .args([
+            "--dry-run",
+            "--api-url",
+            "https://example.com/v1/d\u{00e9}cisions",
+            "--raw-payload",
+        ])
+        .arg(&ts_payload)
+        .output()
+        .unwrap();
+    assert!(!non_ascii_out.status.success(), "non-ASCII url must fail");
+    assert!(
+        String::from_utf8_lossy(&non_ascii_out.stderr)
+            .contains("endpoint URL contains whitespace, control, or non-ASCII characters"),
+        "{}",
+        String::from_utf8_lossy(&non_ascii_out.stderr)
+    );
 }
 
 #[test]
@@ -6586,4 +6627,78 @@ fn dm25_cli_runs_and_version_flags() {
         runs_dead_err,
         "error: the command's output could not be written\n"
     );
+}
+
+#[test]
+fn cli_negative_number_classification_rejects_multi_dot_and_trailing_dot_as_options() {
+    let dir = TestDir::new("cli-negative-number-classification");
+    let state = state_path(&dir);
+    let state_arg = state.to_string_lossy().into_owned();
+    run_cli(&["--state", &state_arg, "register", "run-a"], 0);
+    let before = std::fs::read(&state).unwrap();
+
+    for bad_tok in ["-1.", "-1.2.3", "-1..2", "-..5"] {
+        let (_, state_err) = run_cli(&["--state", bad_tok, "runs"], 2);
+        assert!(
+            state_err.contains("argument --state: expected one argument"),
+            "{bad_tok}: {state_err}"
+        );
+
+        let (_, amount_err) = run_cli(
+            &["--state", &state_arg, "spend", "--amount", bad_tok, "run-a"],
+            2,
+        );
+        assert!(
+            amount_err.contains("argument --amount: expected one argument"),
+            "{bad_tok}: {amount_err}"
+        );
+        assert_eq!(std::fs::read(&state).unwrap(), before);
+
+        let (_, note_err) = run_cli(
+            &["--state", &state_arg, "prove", "--note", bad_tok, "run-a"],
+            2,
+        );
+        assert!(
+            note_err.contains("argument --note: expected one argument"),
+            "{bad_tok}: {note_err}"
+        );
+        assert_eq!(std::fs::read(&state).unwrap(), before);
+    }
+
+    // Controls: -3, -1.5, and -.5 remain negative-number values rather than options.
+    let (_, neg_int_err) = run_cli(
+        &["--state", &state_arg, "spend", "--amount", "-3", "run-a"],
+        2,
+    );
+    assert!(
+        !neg_int_err.contains("expected one argument"),
+        "{neg_int_err}"
+    );
+    assert_eq!(std::fs::read(&state).unwrap(), before);
+
+    for neg_float in ["-1.5", "-.5"] {
+        let (_, neg_float_err) = run_cli(
+            &[
+                "--state", &state_arg, "spend", "--amount", neg_float, "run-a",
+            ],
+            2,
+        );
+        assert!(
+            neg_float_err.contains(&format!(
+                "argument --amount: invalid int value: '{neg_float}'"
+            )),
+            "{neg_float}: {neg_float_err}"
+        );
+        assert_eq!(std::fs::read(&state).unwrap(), before);
+    }
+
+    for valid_note in ["-3", "-1.5", "-.5"] {
+        let (prove_out, _) = run_cli(
+            &[
+                "--state", &state_arg, "prove", "--note", valid_note, "run-a",
+            ],
+            0,
+        );
+        assert_eq!(prove_out, "proved run-a\n");
+    }
 }
