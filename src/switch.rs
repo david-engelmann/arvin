@@ -62,6 +62,14 @@ impl LockGuard {
         }
     }
 
+    fn identity_failure(&self) -> Error {
+        Error::Failure(format!(
+            "the lock file at {} is not the file this command locked, \
+             so the state was left unchanged",
+            self.lock_path.display()
+        ))
+    }
+
     /// Refuse to go on when the held lock is not the file at
     /// the lock path, because anything this command published
     /// could then be overwritten by the command that locked the
@@ -71,11 +79,7 @@ impl LockGuard {
         if self.identity_holds() {
             Ok(())
         } else {
-            Err(Error::Failure(format!(
-                "the lock file at {} is not the file this command locked, \
-                 so the state was left unchanged",
-                self.lock_path.display()
-            )))
+            Err(self.identity_failure())
         }
     }
 }
@@ -176,11 +180,7 @@ impl Switch {
                 return Ok(guard);
             }
             if attempt == 5 {
-                return Err(Error::Failure(format!(
-                    "the lock file at {} is not the file this command locked, \
-                     so the state was left unchanged",
-                    self.lock_path.display()
-                )));
+                return Err(guard.identity_failure());
             }
         }
         unreachable!()
@@ -200,7 +200,7 @@ impl Switch {
             {
                 return Ok(empty_document());
             }
-            Err(err) => return Err(corrupt(format!("the state file cannot be read, {err}"))),
+            Err(err) => return Err(crate::value::corrupt_unreadable(&err)),
         };
         let value = parse_document(&raw).map_err(|failure| match failure {
             ParseFailure::DuplicateKey(key) => corrupt(format!(
@@ -320,7 +320,7 @@ impl Switch {
             {
                 true
             }
-            Err(err) => return Err(corrupt(format!("the state file cannot be read, {err}"))),
+            Err(err) => return Err(crate::value::corrupt_unreadable(&err)),
         };
         if absent {
             return action(&empty_document());
@@ -339,6 +339,34 @@ impl Switch {
         Self::append_record_with_ancestry(run, kind, now, stage, reasons, None)
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn push_record(
+        run: &mut Run,
+        kind: &str,
+        now: &Instant,
+        stage: &str,
+        reasons: &[&str],
+        fields: ConsultationFields,
+        model_ancestry: Option<String>,
+    ) -> Result<()> {
+        let at = format_instant(now)?;
+        run.log.push(Record {
+            seq: run.log.len() as u64 + 1,
+            kind: kind.to_string(),
+            at,
+            instant: *now,
+            stage: stage.to_string(),
+            reasons: reasons.iter().map(|reason| reason.to_string()).collect(),
+            model_name: fields.model_name,
+            model_verdict: fields.model_verdict,
+            model_confidence: fields.model_confidence,
+            model_score: fields.model_score,
+            fallback_taken: fields.fallback_taken,
+            model_ancestry,
+        });
+        Ok(())
+    }
+
     /// Append a plain record, carrying the ancestry pattern
     /// of DM-22 where the step down it writes stands certified
     /// under DM-23, and the null pattern everywhere else.
@@ -350,22 +378,21 @@ impl Switch {
         reasons: &[&str],
         model_ancestry: Option<String>,
     ) -> Result<()> {
-        let at = format_instant(now)?;
-        run.log.push(Record {
-            seq: run.log.len() as u64 + 1,
-            kind: kind.to_string(),
-            at,
-            instant: *now,
-            stage: stage.to_string(),
-            reasons: reasons.iter().map(|reason| reason.to_string()).collect(),
-            model_name: None,
-            model_verdict: None,
-            model_confidence: None,
-            model_score: None,
-            fallback_taken: None,
+        Self::push_record(
+            run,
+            kind,
+            now,
+            stage,
+            reasons,
+            ConsultationFields {
+                model_name: None,
+                model_verdict: None,
+                model_confidence: None,
+                model_score: None,
+                fallback_taken: None,
+            },
             model_ancestry,
-        });
-        Ok(())
+        )
     }
 
     /// Append the stage record that carries a consultation, the
@@ -377,22 +404,7 @@ impl Switch {
         reasons: &[&str],
         fields: ConsultationFields,
     ) -> Result<()> {
-        let at = format_instant(now)?;
-        run.log.push(Record {
-            seq: run.log.len() as u64 + 1,
-            kind: "stage".to_string(),
-            at,
-            instant: *now,
-            stage: stage.to_string(),
-            reasons: reasons.iter().map(|reason| reason.to_string()).collect(),
-            model_name: fields.model_name,
-            model_verdict: fields.model_verdict,
-            model_confidence: fields.model_confidence,
-            model_score: fields.model_score,
-            fallback_taken: fields.fallback_taken,
-            model_ancestry: None,
-        });
-        Ok(())
+        Self::push_record(run, "stage", now, stage, reasons, fields, None)
     }
 
     fn require_run(document: &Document, run_id: &str) -> Result<usize> {

@@ -28,31 +28,40 @@ pub(crate) fn json_int_value(number: &JsonInt) -> Value {
 // production replay and the writer's golden pins compare
 // them byte for byte.
 
+fn dump_array<T>(
+    items: &[T],
+    level: usize,
+    out: &mut String,
+    mut render: impl FnMut(&T, usize, &mut String),
+) {
+    if items.is_empty() {
+        out.push_str("[]");
+        return;
+    }
+    out.push_str("[\n");
+    for (index, item) in items.iter().enumerate() {
+        push_indent(out, level + 1);
+        render(item, level + 1, out);
+        if index + 1 < items.len() {
+            out.push(',');
+        }
+        out.push('\n');
+    }
+    push_indent(out, level);
+    out.push(']');
+}
+
 fn dump_document(document: &Document, out: &mut String) {
     out.push_str("{\n");
-    out.push_str("  ");
+    push_indent(out, 1);
     dump_json_string("format", out);
     out.push_str(": ");
     dump_json_string(FORMAT_NAME, out);
     out.push_str(",\n");
-    out.push_str("  ");
+    push_indent(out, 1);
     dump_json_string("runs", out);
     out.push_str(": ");
-    if document.runs.is_empty() {
-        out.push_str("[]");
-    } else {
-        out.push_str("[\n");
-        for (index, run) in document.runs.iter().enumerate() {
-            out.push_str(&"  ".repeat(2));
-            dump_run(run, 2, out);
-            if index + 1 < document.runs.len() {
-                out.push(',');
-            }
-            out.push('\n');
-        }
-        out.push_str("  ");
-        out.push(']');
-    }
+    dump_array(&document.runs, 1, out, dump_run);
     out.push('\n');
     out.push('}');
 }
@@ -60,57 +69,57 @@ fn dump_document(document: &Document, out: &mut String) {
 fn dump_run(run: &Run, level: usize, out: &mut String) {
     out.push_str("{\n");
     let inner = level + 1;
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("id", out);
     out.push_str(": ");
     dump_json_string(&run.id, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("registered_at", out);
     out.push_str(": ");
     dump_json_string(&run.registered_at, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("proof_interval_seconds", out);
     out.push_str(": ");
     dump_json_int(&run.proof_interval_seconds, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("missed_proof_limit", out);
     out.push_str(": ");
     out.push_str(&(run.missed_proof_limit as i128).to_string());
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("soft_ceiling", out);
     out.push_str(": ");
     dump_opt_int(run.soft_ceiling, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("hard_ceiling", out);
     out.push_str(": ");
     dump_opt_int(run.hard_ceiling, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("spend_total", out);
     out.push_str(": ");
     out.push_str(&(run.spend_total as i128).to_string());
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("last_proof_at", out);
     out.push_str(": ");
     dump_opt_str(&run.last_proof_at, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("stage", out);
     out.push_str(": ");
     dump_json_string(&run.stage, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("clear_streak", out);
     out.push_str(": ");
     dump_json_int(&run.clear_streak, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("killed", out);
     out.push_str(": ");
     out.push_str(if run.killed { "true" } else { "false" });
@@ -121,78 +130,64 @@ fn dump_run(run: &Run, level: usize, out: &mut String) {
     // renders it.
     if run.streak_ancestry {
         out.push_str(",\n");
-        out.push_str(&"  ".repeat(inner));
+        push_indent(out, inner);
         dump_json_string("streak_ancestry", out);
         out.push_str(": ");
         out.push_str("true");
     }
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("log", out);
     out.push_str(": ");
     dump_records(&run.log, inner, out);
     out.push('\n');
-    out.push_str(&"  ".repeat(level));
+    push_indent(out, level);
     out.push('}');
 }
 
 fn dump_records(records: &[Record], level: usize, out: &mut String) {
-    if records.is_empty() {
-        out.push_str("[]");
-        return;
-    }
-    out.push_str("[\n");
-    for (index, record) in records.iter().enumerate() {
-        out.push_str(&"  ".repeat(level + 1));
-        dump_record(record, level + 1, out);
-        if index + 1 < records.len() {
-            out.push(',');
-        }
-        out.push('\n');
-    }
-    out.push_str(&"  ".repeat(level));
-    out.push(']');
+    dump_array(records, level, out, dump_record);
 }
 
 fn dump_record(record: &Record, level: usize, out: &mut String) {
     out.push_str("{\n");
     let inner = level + 1;
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("seq", out);
     out.push_str(": ");
     out.push_str(&(record.seq as i128).to_string());
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("kind", out);
     out.push_str(": ");
     dump_json_string(&record.kind, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("at", out);
     out.push_str(": ");
     dump_json_string(&record.at, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("stage", out);
     out.push_str(": ");
     dump_json_string(&record.stage, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("reasons", out);
     out.push_str(": ");
     dump_reasons(&record.reasons, inner, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("model_name", out);
     out.push_str(": ");
     dump_opt_str(&record.model_name, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("model_confidence", out);
     out.push_str(": ");
     dump_opt_float(&record.model_confidence, out);
     out.push_str(",\n");
-    out.push_str(&"  ".repeat(inner));
+    push_indent(out, inner);
     dump_json_string("fallback_taken", out);
     out.push_str(": ");
     dump_opt_str(&record.fallback_taken, out);
@@ -208,42 +203,30 @@ fn dump_record(record: &Record, level: usize, out: &mut String) {
     // shape for no record.
     if record.kind == "stage" && (record.model_name.is_some() || record.model_ancestry.is_some()) {
         out.push_str(",\n");
-        out.push_str(&"  ".repeat(inner));
+        push_indent(out, inner);
         dump_json_string("model_verdict", out);
         out.push_str(": ");
         dump_opt_str(&record.model_verdict, out);
         out.push_str(",\n");
-        out.push_str(&"  ".repeat(inner));
+        push_indent(out, inner);
         dump_json_string("model_score", out);
         out.push_str(": ");
         dump_opt_float(&record.model_score, out);
         out.push_str(",\n");
-        out.push_str(&"  ".repeat(inner));
+        push_indent(out, inner);
         dump_json_string("model_ancestry", out);
         out.push_str(": ");
         dump_opt_str(&record.model_ancestry, out);
     }
     out.push('\n');
-    out.push_str(&"  ".repeat(level));
+    push_indent(out, level);
     out.push('}');
 }
 
 fn dump_reasons(reasons: &[String], level: usize, out: &mut String) {
-    if reasons.is_empty() {
-        out.push_str("[]");
-        return;
-    }
-    out.push_str("[\n");
-    for (index, reason) in reasons.iter().enumerate() {
-        out.push_str(&"  ".repeat(level + 1));
-        dump_json_string(reason, out);
-        if index + 1 < reasons.len() {
-            out.push(',');
-        }
-        out.push('\n');
-    }
-    out.push_str(&"  ".repeat(level));
-    out.push(']');
+    dump_array(reasons, level, out, |reason, _, buf| {
+        dump_json_string(reason, buf)
+    });
 }
 
 fn dump_json_int(number: &JsonInt, out: &mut String) {
@@ -299,23 +282,7 @@ pub(crate) fn dump_value(value: &Value, level: usize, out: &mut String) {
         Value::BigInt(text) => out.push_str(text),
         Value::Float(number) => out.push_str(&py_float_repr(*number)),
         Value::Str(text) => dump_json_string(text, out),
-        Value::Array(items) => {
-            if items.is_empty() {
-                out.push_str("[]");
-                return;
-            }
-            out.push_str("[\n");
-            for (index, item) in items.iter().enumerate() {
-                push_indent(out, level + 1);
-                dump_value(item, level + 1, out);
-                if index + 1 < items.len() {
-                    out.push(',');
-                }
-                out.push('\n');
-            }
-            push_indent(out, level);
-            out.push(']');
-        }
+        Value::Array(items) => dump_array(items, level, out, dump_value),
         Value::Object(pairs) => {
             if pairs.is_empty() {
                 out.push_str("{}");

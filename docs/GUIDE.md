@@ -56,7 +56,7 @@ Use `runs` when a dashboard, health check, or operator script needs a snapshot o
 arvin --state runs.json runs
 ```
 
-In Rust call `switch.runs()`, and in Python call `arvin.runs(state_path)`. Both acquire a shared lock, validate the `deadman-state/1` document, and return zero runs without creating any file when the state path does not yet exist.
+In Rust call `switch.runs()`, and in Python call `arvin.runs(state_path)`. Where the state file stands both calls acquire a shared lock and validate the `deadman-state/1` document, and where the state path does not yet exist both return zero runs without creating any file.
 
 ## 5. System One decision model consultations
 

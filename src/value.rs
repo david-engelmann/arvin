@@ -26,6 +26,9 @@ pub enum Error {
 }
 
 impl Error {
+    /// Map the refusal class to its command line exit code, where the
+    /// two caller error classes answer at the usage exit of 2 and
+    /// every other class answers at the failure exit of 1.
     pub fn exit_code(&self) -> u8 {
         match self {
             Error::InvalidName(_) | Error::InvalidRequest(_) => 2,
@@ -57,6 +60,27 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 pub(crate) fn corrupt(message: String) -> Error {
     Error::Corrupt(format!("the state is corrupt, {message}"))
+}
+
+pub(crate) fn corrupt_unreadable(err: &std::io::Error) -> Error {
+    corrupt(format!("the state file cannot be read, {err}"))
+}
+
+/// Convert a judge timeout value into its transport duration, refusing
+/// any value outside `1..=u64::MAX` whole seconds.
+pub fn judge_timeout_duration(value: &Value) -> Result<std::time::Duration> {
+    let seconds = match value {
+        Value::Int(number) if *number >= 1 && *number <= u64::MAX as i128 => Some(*number as u64),
+        _ => None,
+    };
+    match seconds {
+        Some(seconds) => Ok(std::time::Duration::from_secs(seconds)),
+        None => Err(Error::InvalidRequest(format!(
+            "judge timeout {} does not stand as a positive number of seconds the \
+             transport can hold",
+            timeout_printable(value)
+        ))),
+    }
 }
 
 /// A value of the JSON data model, as the strict reader produces

@@ -11,11 +11,11 @@
 //! shared lock and open the state file fresh each time, and a
 //! reader that changes nothing never writes.
 //!
-//! Time is an input. Every operation but the log read takes the
-//! current instant as an argument, and this module reads no wall
-//! clock. The deterministic operations call no model, and the one
-//! model entry point calls only the transport the caller supplies.
-//! The random draws in the module
+//! Time is an input. Every operation but the log read and the
+//! runs read takes the current instant as an argument, and this
+//! module reads no wall clock. The deterministic operations call
+//! no model, and the one model entry point calls only the
+//! transport the caller supplies. The random draws in the module
 //! name temporary files, the file a publication writes before
 //! its rename and the payload file a subprocess consultation
 //! writes before its helper runs, and no draw reaches a
@@ -268,6 +268,6 @@ pub use validate::{
     validate_proof_interval, validate_spend_amount,
 };
 pub use value::{
-    py_float_repr, py_printable, py_repr_str, py_repr_value, timeout_printable, Error, Result,
-    Value,
+    judge_timeout_duration, py_float_repr, py_printable, py_repr_str, py_repr_value,
+    timeout_printable, Error, Result, Value,
 };

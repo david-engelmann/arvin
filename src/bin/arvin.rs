@@ -16,13 +16,13 @@
 //! whitespace families of the Python int grammar, probed against
 //! the Python runtime before the port was written.
 
-use std::io::Write;
+use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use arvin::{
-    consultation_from_reply_body, py_float_repr, py_repr_str, timeout_printable,
+    consultation_from_reply_body, judge_timeout_duration, py_float_repr, py_repr_str,
     validate_judge_form, validate_model_id, Error, FixtureTransport, Instant, ModelTransport,
     Record, SubprocessTransport, Switch, Value, DEFAULT_JUDGE_TIMEOUT_SECONDS,
     DEFAULT_MISSED_PROOF_LIMIT, DEFAULT_PROOF_INTERVAL_SECONDS, MODEL_NAME,
@@ -151,6 +151,33 @@ fn parser_error(usage: &'static str, prog: &str, message: String) -> ParserError
     }
 }
 
+fn sub_parser_error(command: &str, message: String) -> ParserError {
+    parser_error(sub_usage(command), &format!("arvin {command}"), message)
+}
+
+fn required_arguments_message(missing: &[&str]) -> String {
+    format!(
+        "the following arguments are required: {}",
+        missing.join(", ")
+    )
+}
+
+fn ignored_help_value_message(value: &str) -> String {
+    format!(
+        "argument -h/--help: ignored explicit argument {}",
+        py_repr_str(value)
+    )
+}
+
+fn expected_one_argument_message(option: &str) -> String {
+    format!("argument {option}: expected one argument")
+}
+
+fn output_write_failed() -> ! {
+    eprint_line("error: the command's output could not be written");
+    std::process::exit(1);
+}
+
 /// Write one line to stderr, fallibly (DM-A24). The result
 /// is ignored on purpose: the reporters of failure must not
 /// themselves panic when stderr also fails, and the exit
@@ -174,8 +201,7 @@ fn print_line(text: &str) {
     let stdout = std::io::stdout();
     let mut lock = stdout.lock();
     if writeln!(lock, "{text}").is_err() || lock.flush().is_err() {
-        eprint_line("error: the command's output could not be written");
-        std::process::exit(1);
+        output_write_failed();
     }
 }
 
@@ -191,15 +217,16 @@ fn is_option_like(token: &str) -> bool {
     }
     // A token in the shape of a negative number is positional,
     // as argparse's negative number matcher holds when no
-    // option looks like a negative number. The digits of that
-    // shape are the decimal digits of the Python grammar, the
-    // same set the integer conversion below accepts.
+    // option looks like a negative number: either all decimal
+    // digits, or one dot with at least one decimal digit after
+    // it and only decimal digits before and after it.
     let body = &token[1..];
-    let digits: String = body.chars().filter(|c| *c != '.').collect();
-    if !digits.is_empty() && digits.chars().all(|c| py_digit_value(c).is_some()) {
-        return false;
-    }
-    true
+    let is_digits = |part: &str| part.chars().all(|c| py_digit_value(c).is_some());
+    let negative_number = match body.split_once('.') {
+        None => !body.is_empty() && is_digits(body),
+        Some((before, after)) => !after.is_empty() && is_digits(before) && is_digits(after),
+    };
+    !negative_number
 }
 
 /// Resolve a long option token against the candidates of one
@@ -455,13 +482,9 @@ fn parse_sub(command: &str, tokens: &[String]) -> Result<SubArgs, ParserError> {
             match resolve_long(name, &candidates) {
                 Ok(Some("--help")) => {
                     if let Some(value) = inline_value {
-                        return Err(parser_error(
-                            sub_usage(command),
-                            &format!("arvin {command}"),
-                            format!(
-                                "argument -h/--help: ignored explicit argument {}",
-                                py_repr_str(&value)
-                            ),
+                        return Err(sub_parser_error(
+                            command,
+                            ignored_help_value_message(&value),
                         ));
                     }
                     print_line(&sub_help(command));
@@ -476,10 +499,9 @@ fn parse_sub(command: &str, tokens: &[String]) -> Result<SubArgs, ParserError> {
                         index += 2;
                         value
                     } else {
-                        return Err(parser_error(
-                            sub_usage(command),
-                            &format!("arvin {command}"),
-                            format!("argument {option}: expected one argument"),
+                        return Err(sub_parser_error(
+                            command,
+                            expected_one_argument_message(option),
                         ));
                     };
                     if is_int_option(command, option) {
@@ -490,9 +512,8 @@ fn parse_sub(command: &str, tokens: &[String]) -> Result<SubArgs, ParserError> {
                                     .push((option.to_string(), SubValue::Int(value)));
                             }
                             None => {
-                                return Err(parser_error(
-                                    sub_usage(command),
-                                    &format!("arvin {command}"),
+                                return Err(sub_parser_error(
+                                    command,
                                     format!(
                                         "argument {option}: invalid int value: {}",
                                         py_repr_str(&raw)
@@ -513,11 +534,7 @@ fn parse_sub(command: &str, tokens: &[String]) -> Result<SubArgs, ParserError> {
                     continue;
                 }
                 Err(message) => {
-                    return Err(parser_error(
-                        sub_usage(command),
-                        &format!("arvin {command}"),
-                        message,
-                    ));
+                    return Err(sub_parser_error(command, message));
                 }
             }
         }
@@ -581,25 +598,21 @@ fn option_int<'a>(args: &'a SubArgs, name: &str) -> Option<&'a Value> {
 }
 
 fn require(command: &str, args: &SubArgs) -> Result<(), ParserError> {
-    let mut missing: Vec<String> = Vec::new();
+    let mut missing: Vec<&str> = Vec::new();
     if command != "runs" && args.positionals.is_empty() {
-        missing.push("run".to_string());
+        missing.push("run");
     }
     for name in required_options(command) {
         if option_int(args, name).is_none() {
-            missing.push(name.to_string());
+            missing.push(name);
         }
     }
     if missing.is_empty() {
         Ok(())
     } else {
-        Err(parser_error(
-            sub_usage(command),
-            &format!("arvin {command}"),
-            format!(
-                "the following arguments are required: {}",
-                missing.join(", ")
-            ),
+        Err(sub_parser_error(
+            command,
+            required_arguments_message(&missing),
         ))
     }
 }
@@ -778,10 +791,7 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
                         return Ok(parser_fail(
                             MAIN_USAGE,
                             "arvin",
-                            &format!(
-                                "argument -h/--help: ignored explicit argument {}",
-                                py_repr_str(&value)
-                            ),
+                            &ignored_help_value_message(&value),
                         ));
                     }
                     print_line(MAIN_HELP);
@@ -816,7 +826,7 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
                         return Ok(parser_fail(
                             MAIN_USAGE,
                             "arvin",
-                            "argument --state: expected one argument",
+                            &expected_one_argument_message("--state"),
                         ));
                     }
                     continue;
@@ -850,10 +860,7 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
         return Ok(parser_fail(
             MAIN_USAGE,
             "arvin",
-            &format!(
-                "the following arguments are required: {}",
-                missing.join(", ")
-            ),
+            &required_arguments_message(&missing),
         ));
     };
     if !COMMANDS.contains(&command.as_str()) {
@@ -879,7 +886,7 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
         return Ok(parser_fail(
             MAIN_USAGE,
             "arvin",
-            "the following arguments are required: --state",
+            &required_arguments_message(&["--state"]),
         ));
     }
     extras.extend(args.extras.iter().cloned());
@@ -940,44 +947,75 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
             stage_command(&switch, &run_value, &now, &args)?;
         }
         "runs" => {
-            for summary in switch.runs()? {
-                let interval_text = match &summary.proof_interval_seconds {
-                    Value::Int(number) => number.to_string(),
-                    Value::BigInt(text) => text.clone(),
-                    _ => unreachable!(),
-                };
-                let soft_text = summary
-                    .soft_ceiling
-                    .map_or_else(|| "none".to_string(), |value| value.to_string());
-                let hard_text = summary
-                    .hard_ceiling
-                    .map_or_else(|| "none".to_string(), |value| value.to_string());
-                let last_proof_text = summary.last_proof_at.as_deref().unwrap_or("none");
-                print_line(&format!(
-                    "{} stage={} killed={} spend_total={} soft_ceiling={} hard_ceiling={} proof_interval_seconds={} missed_proof_limit={} registered_at={} last_proof_at={}",
-                    summary.id,
-                    summary.stage,
-                    summary.killed,
-                    summary.spend_total,
-                    soft_text,
-                    hard_text,
-                    interval_text,
-                    summary.missed_proof_limit,
-                    summary.registered_at,
-                    last_proof_text,
-                ));
+            let summaries = switch.runs()?;
+            let stdout = std::io::stdout();
+            let mut out = BufWriter::new(stdout.lock());
+            for summary in summaries {
+                let write_ok = write!(
+                    out,
+                    "{} stage={} killed={} spend_total={} soft_ceiling=",
+                    summary.id, summary.stage, summary.killed, summary.spend_total
+                )
+                .is_ok()
+                    && match summary.soft_ceiling {
+                        Some(val) => write!(out, "{val}"),
+                        None => write!(out, "none"),
+                    }
+                    .is_ok()
+                    && write!(out, " hard_ceiling=").is_ok()
+                    && match summary.hard_ceiling {
+                        Some(val) => write!(out, "{val}"),
+                        None => write!(out, "none"),
+                    }
+                    .is_ok()
+                    && write!(out, " proof_interval_seconds=").is_ok()
+                    && match &summary.proof_interval_seconds {
+                        Value::Int(number) => write!(out, "{number}"),
+                        Value::BigInt(text) => write!(out, "{text}"),
+                        _ => unreachable!(),
+                    }
+                    .is_ok()
+                    && writeln!(
+                        out,
+                        " missed_proof_limit={} registered_at={} last_proof_at={}",
+                        summary.missed_proof_limit,
+                        summary.registered_at,
+                        summary.last_proof_at.as_deref().unwrap_or("none")
+                    )
+                    .is_ok();
+                if !write_ok {
+                    output_write_failed();
+                }
+            }
+            if out.flush().is_err() {
+                output_write_failed();
             }
         }
         _ => {
-            for record in switch.log(&run_value)? {
-                let mut line = format!(
+            let records = switch.log(&run_value)?;
+            let stdout = std::io::stdout();
+            let mut out = BufWriter::new(stdout.lock());
+            for record in records {
+                if write!(
+                    out,
                     "{} {} at={} stage={}",
                     record.seq, record.kind, record.at, record.stage
-                );
-                for reason in &record.reasons {
-                    line.push_str(&format!(" reason={reason}"));
+                )
+                .is_err()
+                {
+                    output_write_failed();
                 }
-                print_line(&line);
+                for reason in &record.reasons {
+                    if write!(out, " reason={reason}").is_err() {
+                        output_write_failed();
+                    }
+                }
+                if writeln!(out).is_err() {
+                    output_write_failed();
+                }
+            }
+            if out.flush().is_err() {
+                output_write_failed();
             }
         }
     }
@@ -1055,28 +1093,6 @@ fn stage_command(
         }
     }
     Ok(())
-}
-
-/// The deadline a judge timeout value names, refused as an
-/// invalid request where the value does not stand as a
-/// positive number of seconds the transport duration can
-/// hold, with the message naming the value and the condition.
-/// A value standing at or past the surfaces' whole ceiling
-/// refuses without being held, because no surface reads a
-/// number it cannot hold to name the value it refuses.
-fn judge_timeout_duration(value: &Value) -> Result<Duration, Error> {
-    let seconds = match value {
-        Value::Int(number) if *number >= 1 && *number <= u64::MAX as i128 => Some(*number as u64),
-        _ => None,
-    };
-    match seconds {
-        Some(seconds) => Ok(Duration::from_secs(seconds)),
-        None => Err(Error::InvalidRequest(format!(
-            "judge timeout {} does not stand as a positive number of seconds the \
-             transport can hold",
-            timeout_printable(value)
-        ))),
-    }
 }
 
 /// Read the reply body a judge fixture file holds. The file
