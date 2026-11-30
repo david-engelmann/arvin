@@ -2605,6 +2605,32 @@ fn cli_rejects_an_explicit_value_on_the_help_option() {
 }
 
 #[test]
+fn cli_inline_value_form_lands_the_value() {
+    // The inline value form, the value standing behind an
+    // equals sign on the option itself, is the third shape
+    // the parser takes a value in, beside the full spelling
+    // with a following value and the abbreviated spelling,
+    // and no pin drove it on a value option, so a parser
+    // that refused the form, or took the whole tail as the
+    // value, passed the suite. This pin drives it on
+    // register, the soft ceiling standing in the run's
+    // record at the inline figure, and on prove, the proof
+    // the inline note accompanied standing in the log.
+    let dir = TestDir::new("cli-inline-value");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (stdout, _) = run_cli(
+        &["--state", &state, "register", "--soft-ceiling=9", "run-a"],
+        0,
+    );
+    assert_eq!(stdout, "registered run-a\n");
+    assert!(state_text(&dir).contains("\"soft_ceiling\": 9"));
+    let (stdout, _) = run_cli(&["--state", &state, "prove", "--note=steady", "run-a"], 0);
+    assert_eq!(stdout, "proved run-a\n");
+    assert!(state_text(&dir).contains("\"kind\": \"proof\""));
+    assert!(!state_text(&dir).contains("\"last_proof_at\": null"));
+}
+
+#[test]
 fn cli_top_level_option_prefixes_resolve() {
     // The top level carries the help flag and the state
     // option, and the parser's prefix rule resolves their
