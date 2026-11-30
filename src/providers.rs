@@ -22,10 +22,15 @@ const OTHER_CRITERION: &str = "None of the listed verdicts is supported by the p
 /// One of the five supported System One decision model provider dialects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DecisionProvider {
+    /// The TypeSafe dialect.
     TypeSafe,
+    /// The Google dialect.
     Google,
+    /// The OpenAI dialect.
     OpenAi,
+    /// The Perplexity dialect.
     Perplexity,
+    /// The Cloudflare dialect.
     Cloudflare,
 }
 

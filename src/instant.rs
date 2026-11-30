@@ -183,6 +183,7 @@ impl Instant {
             - self.offset_micros.unwrap_or(0) as i128
     }
 
+    /// Whether the instant carries a UTC offset.
     pub fn is_aware(&self) -> bool {
         self.offset_micros.is_some()
     }

@@ -45,11 +45,15 @@ mod value;
 mod vignette;
 mod writer;
 
+/// The format name every state file carries.
 pub const FORMAT_NAME: &str = "deadman-state/1";
 pub(crate) const LOCK_SUFFIX: &str = ".lock";
+/// The longest run name, in characters.
 pub const NAME_MAX: usize = 64;
+/// The longest proof note, in characters.
 pub const NOTE_MAX: usize = 200;
 
+/// The stage ladder, from none up to kill.
 pub const STAGES: [&str; 6] = [
     "none",
     "warn",
@@ -58,6 +62,7 @@ pub const STAGES: [&str; 6] = [
     "cut budget",
     "kill",
 ];
+/// The triggers that can move a stage.
 pub const TRIGGERS: [&str; 4] = [
     "operator pull",
     "hard ceiling",
@@ -67,11 +72,16 @@ pub const TRIGGERS: [&str; 4] = [
 pub(crate) const RECORD_KINDS: [&str; 5] = ["registered", "proof", "spend", "pull", "stage"];
 pub(crate) const RESERVED_FIELDS: [&str; 3] = ["model_name", "model_confidence", "fallback_taken"];
 
+/// The proof interval a run gets when registration names none, in seconds.
 pub const DEFAULT_PROOF_INTERVAL_SECONDS: i64 = 60;
+/// The missed proof limit a run gets when registration names none.
 pub const DEFAULT_MISSED_PROOF_LIMIT: i64 = 5;
 
+/// The widest proof interval a run can register, in seconds.
 pub const PROOF_INTERVAL_MAX_SECONDS: i64 = 86_399_999_999_999;
+/// The largest spend amount, ceiling, or spend total the library accepts.
 pub const SPEND_MAX: i64 = 1_000_000_000_000_000_000;
+/// The largest missed proof limit a run can register.
 pub const MISSED_PROOF_LIMIT_MAX: i64 = 1_000_000;
 
 /// The stage a missed proof count below the limit warrants under
@@ -208,6 +218,7 @@ pub fn validate_model_id(name: &str) -> Result<()> {
 /// and stand in no stored field and no caller input, and the
 /// de-escalation bar stands above the escalation bar.
 pub const ESCALATION_BAR: f64 = 0.60;
+/// The confidence a de-escalate verdict must reach to step a stage down.
 pub const DE_ESCALATION_BAR: f64 = 0.85;
 
 /// The widest model name a record can carry under DM-17.

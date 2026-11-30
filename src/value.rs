@@ -36,6 +36,7 @@ impl Error {
         }
     }
 
+    /// The message the error carries.
     pub fn message(&self) -> &str {
         match self {
             Error::InvalidName(message)
@@ -56,6 +57,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// The result type of every library call.
 pub type Result<T> = std::result::Result<T, Error>;
 
 pub(crate) fn corrupt(message: String) -> Error {
@@ -90,13 +92,21 @@ pub fn judge_timeout_duration(value: &Value) -> Result<std::time::Duration> {
 /// judged instead of a clamped one.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
+    /// The JSON null.
     Null,
+    /// A JSON boolean.
     Bool(bool),
+    /// A JSON integer that fits in 128 bits.
     Int(i128),
+    /// A wider JSON integer, held as its canonical decimal text.
     BigInt(String),
+    /// A JSON number with a fraction or an exponent.
     Float(f64),
+    /// A JSON string.
     Str(String),
+    /// A JSON array.
     Array(Vec<Value>),
+    /// A JSON object, its entries in document order.
     Object(Vec<(String, Value)>),
 }
 
