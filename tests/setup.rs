@@ -1055,6 +1055,118 @@ fn portability_workflow_carries_the_fleet_credential_hygiene() {
     assert!(toolchain_pins_all_full(&port_text));
 }
 
+/// The run lines one job section carries, each command
+/// read off its own run line inside that section, so a
+/// judgement about one job never borrows a command another
+/// job runs.
+fn section_run_lines(section: &str) -> Vec<String> {
+    section
+        .lines()
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("run: ")
+                .map(|command| command.trim().to_string())
+        })
+        .collect()
+}
+
+/// The trigger block of a workflow, the lines standing
+/// between its on entry and its permissions entry.
+fn trigger_block(workflow_text: &str) -> Vec<String> {
+    let lines: Vec<&str> = workflow_text.lines().collect();
+    let on_at = lines
+        .iter()
+        .position(|line| *line == "on:")
+        .expect("the workflow carries a trigger block");
+    let permissions_at = lines
+        .iter()
+        .position(|line| *line == "permissions:")
+        .expect("the workflow carries a permissions block");
+    lines
+        .iter()
+        .skip(on_at)
+        .take(permissions_at - on_at)
+        .map(|line| line.trim().to_string())
+        .collect()
+}
+
+#[test]
+fn portability_workflow_runs_the_gate_on_both_platforms() {
+    // The portability workflow's own pins judged its
+    // credential hygiene alone, so its trigger block, its
+    // jobs' gate commands, its binding suites, and its job
+    // heads all stood unread, and the workflow could lose
+    // any of them with every pin green while the platforms
+    // it exists to cover stopped being exercised. This pin
+    // reads the workflow whole. Its trigger block names
+    // both events. Each test job's section carries the four
+    // gate commands as run lines. Each binding job's
+    // section names both pytest files. And disablement
+    // staged against one test job head and one binding job
+    // head, in every spelling the parser pins assert, reads
+    // the job disabled through the head reading, while the
+    // standing heads read undisabled.
+    let port_text = read(".github/workflows/portability.yml");
+    let trigger = trigger_block(&port_text);
+    assert!(trigger.iter().any(|line| line == "push:"), "{trigger:?}");
+    assert!(
+        trigger.iter().any(|line| line == "pull_request:"),
+        "{trigger:?}"
+    );
+    let sections = job_sections(&port_text);
+    for job in ["test-macos", "test-windows"] {
+        let (_, body) = sections
+            .iter()
+            .find(|(name, _)| name == job)
+            .unwrap_or_else(|| panic!("the portability workflow carries no {job} job"));
+        let runs = section_run_lines(body);
+        for command in [GATE_COMMAND, SCAN_COMMAND, FMT_COMMAND, CLIPPY_COMMAND] {
+            assert!(
+                runs.iter().any(|run| run == command),
+                "{job} must run {command}"
+            );
+        }
+    }
+    for job in ["binding-macos", "binding-windows"] {
+        let (_, body) = sections
+            .iter()
+            .find(|(name, _)| name == job)
+            .unwrap_or_else(|| panic!("the portability workflow carries no {job} job"));
+        assert!(
+            body.contains("tests/test_binding_smoke.py"),
+            "{job} must name the binding smoke suite"
+        );
+        assert!(
+            body.contains("tests/test_binding_replay.py"),
+            "{job} must name the binding replay suite"
+        );
+    }
+    for (job, head) in [
+        ("test-macos", "  test-macos:\n    runs-on: macos-latest"),
+        (
+            "binding-windows",
+            "  binding-windows:\n    runs-on: windows-latest",
+        ),
+    ] {
+        assert!(port_text.contains(head));
+        assert!(!job_head_is_disabled(&port_text, job));
+        let runs_on = head.rsplit('\n').next().unwrap();
+        for flag in FALSE_SPELLINGS {
+            let disabled = port_text.replace(
+                head,
+                &format!(
+                    "{}\n    if: {flag}\n{runs_on}",
+                    head.split('\n').next().unwrap()
+                ),
+            );
+            assert!(
+                job_head_is_disabled(&disabled, job),
+                "the {job} job must read disabled under {flag}"
+            );
+        }
+    }
+}
+
 #[test]
 fn codepoint_scan_skips_every_excluded_dir_below_the_root() {
     let dir = temp_dir("excluded-dirs-all");
