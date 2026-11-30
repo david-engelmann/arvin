@@ -746,6 +746,40 @@ fn codepoint_scan_counts_a_dash_in_a_file_with_a_non_unicode_name() {
     );
 }
 
+// The root name carrying a byte outside UTF-8 can only
+// be staged through the Unix byte name surface.
+#[cfg(unix)]
+#[test]
+fn codepoint_scan_counts_a_dash_under_a_root_with_a_non_unicode_name() {
+    // The companion pin stages a name that does not decode
+    // on a file below the root, and the root itself is the
+    // one path every scan is handed, so a scanner that
+    // refused or mishandled a root it could not name as text
+    // passed the suite while such a root went unscanned.
+    // This pin stages the root's own name carrying a byte
+    // that is not valid UTF-8, holding one dash file beside
+    // a clean control, and asserts the dash is counted.
+    use std::os::unix::ffi::OsStringExt;
+    let parent = temp_dir("non-unicode-root");
+    let name = std::ffi::OsString::from_vec(vec![b't', 0xff, b'r', b'e', b'e']);
+    let root = parent.join(name);
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("note.md"), "a\u{2014}b").unwrap();
+    std::fs::write(root.join("clean.md"), "clean").unwrap();
+    let result = scan_tree(&root);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 1"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("en dash U+2013 count 0"),
+        "{}",
+        result.stdout
+    );
+}
+
 #[test]
 fn codepoint_scan_counts_a_dash_in_a_file_with_no_suffix() {
     let dir = temp_dir("no-suffix");
