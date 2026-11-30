@@ -284,6 +284,34 @@ fn ci_binding_job_runs_both_binding_suites() {
 }
 
 #[test]
+fn ci_binding_job_stands_undisabled_at_its_head() {
+    // The binding job's suites are judged by section, so a
+    // disablement standing at the binding job's head leaves
+    // every assertion over the section true of a job that
+    // never runs. This pin asserts the job stands and stands
+    // undisabled at its head, and stages the disablement
+    // against that head in every spelling the parser pins
+    // assert, the reading naming the job disabled under each.
+    let ci_text = read(".github/workflows/ci.yml");
+    assert!(job_sections(&ci_text)
+        .iter()
+        .any(|(name, _)| name == "binding"));
+    assert!(!job_head_is_disabled(&ci_text, "binding"));
+    let binding_head = "  binding:\n    runs-on: ubuntu-latest";
+    assert!(ci_text.contains(binding_head));
+    for flag in FALSE_SPELLINGS {
+        let disabled = ci_text.replace(
+            binding_head,
+            &format!("  binding:\n    if: {flag}\n    runs-on: ubuntu-latest"),
+        );
+        assert!(
+            job_head_is_disabled(&disabled, "binding"),
+            "the binding job must read disabled under {flag}"
+        );
+    }
+}
+
+#[test]
 fn ci_carries_the_fleet_credential_hygiene() {
     let text = read(".github/workflows/ci.yml");
     // The workflow asks for no more than it uses. Its token
@@ -902,6 +930,44 @@ fn job_sections(workflow_text: &str) -> Vec<(String, String)> {
         jobs.push((prev, current_body));
     }
     jobs
+}
+
+/// The false spellings the gate parser pins stage, the full
+/// set the reader's grammar judges false.
+const FALSE_SPELLINGS: [&str; 8] = [
+    "false",
+    "\"false\"",
+    "'false'",
+    "False",
+    "${{ false }}",
+    "${{ false}}",
+    "${{false}}",
+    "${{ 'false'}}",
+];
+
+/// Whether the named job's own head, the lines of its
+/// section above its steps, carries an if line the false
+/// grammar judges disabled. The reading stops at the steps
+/// line, so a step's own if line never stands in for the
+/// job's, and a job that does not stand reads undisabled
+/// here and is caught by the standing assertions instead.
+fn job_head_is_disabled(workflow_text: &str, job: &str) -> bool {
+    let sections = job_sections(workflow_text);
+    let Some((_, body)) = sections.iter().find(|(name, _)| name == job) else {
+        return false;
+    };
+    for line in body.lines() {
+        if line.trim_start().starts_with("steps:") {
+            break;
+        }
+        let trimmed = line.trim();
+        if let Some(value) = trimmed.strip_prefix("if:") {
+            if if_value_is_false(value) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn checkout_steps_all_disable_credentials(workflow_text: &str) -> usize {
