@@ -302,9 +302,13 @@ fn ci_carries_the_fleet_credential_hygiene() {
     // nowhere in it.
     assert!(!text.lines().any(|line| line.contains(": write")));
     assert!(!text.contains("write-all"));
-    assert!(text
-        .lines()
-        .any(|line| line.trim() == "persist-credentials: false"));
+    // The setting stands per checkout step in the workflow,
+    // the workflow carrying the step once per job, so its
+    // judgement runs over each step's own block rather than
+    // over the whole text, where one step's false setting
+    // would cover the other step's omission or true value.
+    assert_eq!(checkout_steps_all_disable_credentials(&text), 2);
+    assert!(!text.contains("persist-credentials: true"));
     assert!(!text.contains("rust-toolchain@master"));
     assert!(toolchain_pins_all_full(&text));
 }
