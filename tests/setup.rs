@@ -284,6 +284,41 @@ fn ci_binding_job_runs_both_binding_suites() {
 }
 
 #[test]
+fn ci_trigger_block_names_push_and_pull_request() {
+    // Every reader of the workflow in this suite starts at
+    // or below the permissions block, so the trigger block
+    // above it is read by no pin, and a workflow that lost
+    // its pull request trigger would keep every job
+    // assertion green while pull requests stopped being
+    // gated at all. This pin reads the block standing
+    // between the on entry and the permissions entry and
+    // asserts both events stand named in it.
+    let text = read(".github/workflows/ci.yml");
+    let lines: Vec<&str> = text.lines().collect();
+    let on_at = lines
+        .iter()
+        .position(|line| *line == "on:")
+        .expect("the workflow carries a trigger block");
+    let permissions_at = lines
+        .iter()
+        .position(|line| *line == "permissions:")
+        .expect("the workflow carries a permissions block");
+    let trigger: Vec<&&str> = lines
+        .iter()
+        .skip(on_at)
+        .take(permissions_at - on_at)
+        .collect();
+    assert!(
+        trigger.iter().any(|line| line.trim() == "push:"),
+        "{trigger:?}"
+    );
+    assert!(
+        trigger.iter().any(|line| line.trim() == "pull_request:"),
+        "{trigger:?}"
+    );
+}
+
+#[test]
 fn ci_binding_job_stands_undisabled_at_its_head() {
     // The binding job's suites are judged by section, so a
     // disablement standing at the binding job's head leaves
