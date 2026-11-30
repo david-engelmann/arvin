@@ -679,6 +679,38 @@ fn codepoint_scan_fails_loudly_on_undecodable_input() {
     assert!(result.stderr.contains("note.md"));
 }
 
+// The name carrying a byte outside UTF-8 can only be
+// staged through the Unix byte name surface.
+#[cfg(unix)]
+#[test]
+fn codepoint_scan_counts_a_dash_in_a_file_with_a_non_unicode_name() {
+    // The undecodable pin covers a file whose bytes do not
+    // decode, and nothing staged a file whose name does not
+    // decode, so a scanner that skipped the entries it could
+    // not name, or failed the scan on one, passed the suite
+    // while a real tree carrying such a name went unscanned.
+    // This pin stages a name carrying a byte that is not
+    // valid UTF-8, holding one em dash, beside a clean
+    // control, and asserts the dash inside it is counted.
+    use std::os::unix::ffi::OsStringExt;
+    let dir = temp_dir("non-unicode-name");
+    let name = std::ffi::OsString::from_vec(vec![b'n', 0xff, b'.', b'm', b'd']);
+    std::fs::write(dir.join(name), "a\u{2014}b").unwrap();
+    std::fs::write(dir.join("clean.md"), "clean").unwrap();
+    let result = scan_tree(&dir);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 1"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("en dash U+2013 count 0"),
+        "{}",
+        result.stdout
+    );
+}
+
 #[test]
 fn codepoint_scan_counts_a_dash_in_a_file_with_no_suffix() {
     let dir = temp_dir("no-suffix");
