@@ -2605,6 +2605,40 @@ fn cli_rejects_an_explicit_value_on_the_help_option() {
 }
 
 #[test]
+fn cli_top_level_option_prefixes_resolve() {
+    // The top level carries the help flag and the state
+    // option, and the parser's prefix rule resolves their
+    // abbreviations, a surface no pin drove, so a parser
+    // that refused a unique prefix, or resolved one to the
+    // wrong option, passed the suite. This pin drives every
+    // proper prefix of the help flag, asserting the main
+    // help text at exit zero with empty stderr, and every
+    // proper prefix of the state option carrying a staged
+    // state path over a missing state file, asserting the
+    // runs command's empty answer, with the inline form of
+    // one prefix on the same terms.
+    let (help, help_err) = run_cli(&["--help"], 0);
+    assert_eq!(help_err, "");
+    assert!(help.starts_with("usage: arvin"), "{help}");
+    for flag in ["--h", "--he", "--hel"] {
+        let (stdout, stderr) = run_cli(&[flag], 0);
+        assert_eq!(stdout, help, "flag {flag}");
+        assert_eq!(stderr, "", "flag {flag}");
+    }
+    let dir = TestDir::new("cli-top-level-prefixes");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    for flag in ["--s", "--st", "--sta", "--stat"] {
+        let (stdout, stderr) = run_cli(&[flag, &state, "runs"], 0);
+        assert_eq!(stdout, "", "flag {flag}");
+        assert_eq!(stderr, "", "flag {flag}");
+    }
+    let inline = format!("--sta={state}");
+    let (stdout, stderr) = run_cli(&[&inline, "runs"], 0);
+    assert_eq!(stdout, "");
+    assert_eq!(stderr, "");
+}
+
+#[test]
 fn cli_ambiguous_prefix_on_register_refuses() {
     // The parser's prefix rule resolves an abbreviation
     // only when it names one option, and its refusal names
