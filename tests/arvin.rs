@@ -6023,6 +6023,98 @@ fn dm24_provider_wire_codecs_round_trip_all_five_providers() {
 }
 
 #[test]
+fn dm24_provider_alias_forms_normalize_to_the_same_consultation() {
+    // The round trip pin exercises one spelling per seat,
+    // and the normalize grammar carries an alias at nearly
+    // every seat it reads, each alias a compatibility
+    // behaviour a provider dialect relies on. This pin
+    // drives one valid reply per alias form and asserts
+    // each through the consultation it yields, so an alias
+    // dropped in a refactor refuses here rather than in the
+    // field. The verdict probabilities stand at the round
+    // trip pin's values, the direct score at 4.5 for a level
+    // of 6, and the distribution at a half on each of the
+    // first two levels for a score of 1.0 / 9.0.
+    let probs = "{\"hold\": 0.1, \"escalate\": 0.82, \"de-escalate\": 0.05, \"other\": 0.03}";
+    let dist = "{\"0\": 0.5, \"1\": 0.5, \"2\": 0.0, \"3\": 0.0, \"4\": 0.0, \"5\": 0.0, \"6\": 0.0, \"7\": 0.0, \"8\": 0.0, \"9\": 0.0}";
+    let verdict = Consultation::Verdict {
+        model_name: "jev-1.14.0".to_string(),
+        verdict: Verdict::Escalate,
+        confidence: 0.82,
+        score: 5.0 / 9.0,
+    };
+    let bodies = [
+        // The container under decisions, and under output.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"decisions\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"output\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        // The score entry under risk, in object form and in
+        // array form.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"risk\": {{\"score\": 4.5}}}}}}"
+        ),
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": [{{\"name\": \"verdict\", \"choice\": \"escalate\", \"probabilities\": {probs}}}, {{\"name\": \"risk\", \"score\": 4.5}}]}}"
+        ),
+        // The choice under selected.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"selected\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        // The verdict probabilities under distribution.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"distribution\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        // The direct score under expected.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"expected\": 4.5}}}}}}"
+        ),
+    ];
+    for body in &bodies {
+        let norm =
+            normalize_provider_reply(body, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+                .unwrap_or_else(|err| panic!("alias form {body} must normalize, got {err:?}"));
+        assert_eq!(
+            consultation_from_reply_body(&norm, "jev-1.14.0"),
+            verdict,
+            "alias form {body}"
+        );
+    }
+    // The score probabilities under distribution, whose
+    // consultation carries the weighted score instead.
+    let dist_body = format!(
+        "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"distribution\": {dist}}}}}}}"
+    );
+    let norm = normalize_provider_reply(
+        &dist_body,
+        Some(DecisionProvider::TypeSafe),
+        Some("jev-1.14.0"),
+    )
+    .unwrap();
+    assert_eq!(
+        consultation_from_reply_body(&norm, "jev-1.14.0"),
+        Consultation::Verdict {
+            model_name: "jev-1.14.0".to_string(),
+            verdict: Verdict::Escalate,
+            confidence: 0.82,
+            score: 1.0 / 9.0,
+        }
+    );
+    // An answers array carrying both a score entry and a
+    // risk entry refuses, the one alias seat where the two
+    // spellings collide rather than substitute.
+    let both = format!(
+        "{{\"model\": \"jev-1.14.0\", \"answers\": [{{\"name\": \"verdict\", \"choice\": \"escalate\", \"probabilities\": {probs}}}, {{\"name\": \"score\", \"score\": 4.5}}, {{\"name\": \"risk\", \"score\": 4.5}}]}}"
+    );
+    assert!(
+        normalize_provider_reply(&both, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+            .is_err()
+    );
+}
+
+#[test]
 fn dm24_cli_judge_model_flag_selects_and_validates_models() {
     let dir = TestDir::new("dm24-cli-judge-model");
     let switch = cli_switch_at_warn(&dir);
