@@ -826,6 +826,58 @@ fn codepoint_scan_refuses_a_root_that_does_not_stand() {
     assert!(result.stdout.is_empty(), "{}", result.stdout);
 }
 
+#[test]
+fn codepoint_scan_refuses_a_regular_file_as_its_root() {
+    // The root refusal pin covers a root that does not
+    // stand, and the root standing as a regular file is the
+    // other root shape that cannot be walked, the more
+    // dangerous one, because a scanner that read the file
+    // itself as the whole tree would report its dash as a
+    // count over a tree that was never walked. This pin
+    // hands the scanner a regular file carrying one em dash
+    // as the scan root itself, and requires the refusal at
+    // exit two, the error line naming the file, and an empty
+    // stdout, no count standing over the file.
+    let dir = temp_dir("file-root");
+    let file = dir.join("note.md");
+    std::fs::write(&file, "a\u{2014}b").unwrap();
+    let result = scan_tree(&file);
+    assert_eq!(result.status, 2);
+    assert!(result.stderr.contains("scan error"), "{}", result.stderr);
+    assert!(result.stderr.contains("note.md"), "{}", result.stderr);
+    assert!(result.stdout.is_empty(), "{}", result.stdout);
+}
+
+// The root symlink can only be staged through the Unix
+// symlink surface.
+#[cfg(unix)]
+#[test]
+fn codepoint_scan_counts_a_dash_below_a_symlinked_root() {
+    // The suite holds that a directory symlink standing
+    // below the root is not descended into, and the root
+    // itself is the other seat, the path the caller hands
+    // over resolved the way the filesystem resolves it.
+    // This pin stages a symlink to a directory holding one
+    // em dash file as the scan root itself, and asserts the
+    // dash beneath the linked root is counted, so the two
+    // seats stand judged apart and neither reading borrows
+    // the other.
+    let dir = temp_dir("linked-root");
+    let real = dir.join("real");
+    std::fs::create_dir_all(&real).unwrap();
+    std::fs::write(real.join("note.md"), "a\u{2014}b").unwrap();
+    let linked = dir.join("linked");
+    std::os::unix::fs::symlink(&real, &linked).unwrap();
+    let result = scan_tree(&linked);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 1"),
+        "{}",
+        result.stdout
+    );
+    assert!(result.stdout.contains("note.md"), "{}", result.stdout);
+}
+
 // The read permission removal can only be staged
 // through the Unix permission surface.
 #[cfg(unix)]
