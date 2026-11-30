@@ -1469,6 +1469,67 @@ fn dm26_release_packaging_metadata_and_version_parity() {
 }
 
 #[test]
+fn dm26_release_verify_job_runs_the_whole_gate() {
+    // The dm26 hygiene pin reads the release workflow's
+    // credentials and its verify script, and no pin read
+    // the verify job's own steps, so the job the whole
+    // release waits on could lose its gate commands, its
+    // packaging check, or its binding suites, or stand
+    // disabled at its head, with every pin green. This pin
+    // reads the verify section through the section reader.
+    // The section carries the four gate commands and the
+    // packaging line as run lines and names both binding
+    // pytest files. And disablement staged against the
+    // verify head and the binaries head, in every spelling
+    // the parser pins assert, reads the job disabled
+    // through the head reading, while the standing heads
+    // read undisabled.
+    let rel_text = read(".github/workflows/release.yml");
+    let jobs = job_sections(&rel_text);
+    let (_, verify) = jobs
+        .iter()
+        .find(|(name, _)| name == "verify")
+        .expect("the release workflow carries a verify job");
+    let runs = section_run_lines(verify);
+    for command in [
+        GATE_COMMAND,
+        SCAN_COMMAND,
+        FMT_COMMAND,
+        CLIPPY_COMMAND,
+        "cargo package --locked -p arvin",
+    ] {
+        assert!(
+            runs.iter().any(|run| run == command),
+            "the verify job must run {command}"
+        );
+    }
+    assert!(
+        verify.contains("tests/test_binding_smoke.py"),
+        "the verify job must name the binding smoke suite"
+    );
+    assert!(
+        verify.contains("tests/test_binding_replay.py"),
+        "the verify job must name the binding replay suite"
+    );
+    for (job, head) in [
+        ("verify", "  verify:\n    runs-on: ubuntu-latest"),
+        ("binaries", "  binaries:\n    needs: verify"),
+    ] {
+        assert!(rel_text.contains(head));
+        assert!(!job_head_is_disabled(&rel_text, job));
+        let first = head.split('\n').next().unwrap();
+        let rest = head.rsplit('\n').next().unwrap();
+        for flag in FALSE_SPELLINGS {
+            let disabled = rel_text.replace(head, &format!("{first}\n    if: {flag}\n{rest}"));
+            assert!(
+                job_head_is_disabled(&disabled, job),
+                "the {job} job must read disabled under {flag}"
+            );
+        }
+    }
+}
+
+#[test]
 fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
     let rel_text = read(".github/workflows/release.yml");
     assert!(rel_text.contains("permissions:\n  contents: read"));
