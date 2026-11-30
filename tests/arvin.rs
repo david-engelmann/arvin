@@ -6581,18 +6581,105 @@ fn dm24_example_decision_judge_dry_run_matches_provider_codecs() {
         let stdout = String::from_utf8(out.stdout).unwrap();
         let expected_prov = DecisionProvider::from_name(provider).unwrap();
         let rust_wire = format_provider_request(&payload, Some(expected_prov)).unwrap();
+        // The endpoint the dry run reports stands against
+        // the crate's endpoint for the family, the composed
+        // Cloudflare address for the staged synthetic
+        // account, so a script endpoint drifting from the
+        // crate's refuses here rather than in the field.
+        let expected_endpoint = match expected_prov {
+            DecisionProvider::Cloudflare => cloudflare_endpoint("synthetic-acct", "clef").unwrap(),
+            prov => prov.default_endpoint().to_string(),
+        };
         // Verify exact structural JSON equality between Python dry-run body and Rust codec.
         let verify_eq = Command::new(python_bin)
             .args([
                 "-c",
-                "import json, sys; d = json.loads(sys.argv[1]); r = json.loads(sys.argv[2]); assert d['provider'] == sys.argv[3]; assert d['body'] == r, (d['body'], r)",
+                "import json, sys; d = json.loads(sys.argv[1]); r = json.loads(sys.argv[2]); assert d['provider'] == sys.argv[3]; assert d['endpoint'] == sys.argv[4]; assert d['body'] == r, (d['body'], r)",
                 &stdout,
                 &rust_wire,
                 provider,
+                &expected_endpoint,
             ])
             .status()
             .unwrap();
         assert!(verify_eq.success(), "dry-run body mismatch for {provider}");
+    }
+
+    // One offline reply staging per remaining family, each
+    // in the reply shape the round trip pin stages for the
+    // crate, asserting the consultation the script lands is
+    // the one the crate's normalize of the same body yields,
+    // and that it is the consultation the round trip pin
+    // records for the shape.
+    for (provider, model, reply, expected) in [
+        (
+            "google",
+            "gemini-decision-1",
+            "{\"answers\": {\"verdict\": {\"choice\": \"de-escalate\", \"confidence\": 0.40, \"probabilities\": {\"hold\": 0.05, \"escalate\": 0.02, \"de-escalate\": 0.91, \"other\": 0.02}}, \"score\": {\"probabilities\": {\"0\": 0.5, \"1\": 0.5, \"2\": 0.0, \"3\": 0.0, \"4\": 0.0, \"5\": 0.0, \"6\": 0.0, \"7\": 0.0, \"8\": 0.0, \"9\": 0.0}, \"legend\": [\"a\", \"b\"]}}}",
+            Consultation::Verdict {
+                model_name: "gemini-decision-1".to_string(),
+                verdict: Verdict::DeEscalate,
+                confidence: 0.91,
+                score: 1.0 / 9.0,
+            },
+        ),
+        (
+            "openai",
+            "gpt-6-luna",
+            "{\"model\": \"gpt-6-luna\", \"answers\": [{\"type\": \"choice\", \"name\": \"verdict\", \"choice\": \"escalate\", \"confidence\": 0.50, \"probabilities\": [{\"value\": \"hold\", \"probability\": 0.25}, {\"value\": \"escalate\", \"probability\": 0.65}, {\"value\": \"de-escalate\", \"probability\": 0.05}, {\"value\": \"other\", \"probability\": 0.05}]}, {\"type\": \"score\", \"name\": \"score\", \"score\": 0.0}]}",
+            Consultation::Verdict {
+                model_name: "gpt-6-luna".to_string(),
+                verdict: Verdict::Escalate,
+                confidence: 0.65,
+                score: 0.0,
+            },
+        ),
+        (
+            "perplexity",
+            "pplx-decider-v1.3",
+            "{\"model\": \"pplx-decider-v1.3\", \"answers\": {\"verdict\": {\"choice\": \"other\", \"probabilities\": {\"hold\": 0.2, \"escalate\": 0.2, \"de-escalate\": 0.1, \"other\": 0.5}}, \"score\": {\"type\": \"score\", \"score\": null, \"probabilities\": {}}}}",
+            Consultation::Abstention {
+                model_name: "pplx-decider-v1.3".to_string(),
+            },
+        ),
+        (
+            "cloudflare",
+            "clef",
+            "{\"success\": true, \"result\": {\"answers\": {\"verdict\": {\"choice\": \"escalate\", \"probabilities\": {\"hold\": 0.1, \"escalate\": 0.88, \"de-escalate\": 0.01, \"other\": 0.01}}, \"score\": {\"score\": 9.0}}}}",
+            Consultation::Verdict {
+                model_name: "clef".to_string(),
+                verdict: Verdict::Escalate,
+                confidence: 0.88,
+                score: 1.0,
+            },
+        ),
+    ] {
+        let reply_path = dir.path().join(format!("{provider}-reply.json"));
+        std::fs::write(&reply_path, reply).unwrap();
+        let out = Command::new(python_bin)
+            .arg(&script)
+            .arg("--offline-reply")
+            .arg(&reply_path)
+            .arg("--raw-payload")
+            .arg(dir.path().join(format!("{provider}.json")))
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "offline reply for {provider} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let script_consultation = consultation_from_reply_body(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            model,
+        );
+        let crate_norm = normalize_provider_reply(reply, None, Some(model)).unwrap();
+        assert_eq!(
+            script_consultation,
+            consultation_from_reply_body(&crate_norm, model),
+            "the script and the crate disagree on the {provider} reply"
+        );
+        assert_eq!(script_consultation, expected);
     }
 
     // Half-away-from-zero parity on 4.5 -> level 6, duplicate-key rejection -> malformed reply,
