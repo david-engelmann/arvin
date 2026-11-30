@@ -2675,6 +2675,193 @@ fn cli_ambiguous_prefix_on_stage_refuses() {
     );
 }
 
+#[test]
+fn cli_register_value_option_prefixes_land_their_values() {
+    // Every value option on register resolves under the
+    // prefix rule, and no pin drove an abbreviated form, so
+    // an abbreviation resolving to the wrong option, or
+    // refusing outright, passed the suite while the stored
+    // record silently carried the default. This pin stages
+    // one abbreviation per value option, each on its own
+    // run, asserting the value stands in the stored record
+    // at the non default figure the abbreviation carried.
+    let dir = TestDir::new("cli-register-prefixes");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    for (flag, value, run, field) in [
+        ("--proof-i", "30", "run-a", "\"proof_interval_seconds\": 30"),
+        ("--missed-l", "7", "run-b", "\"missed_proof_limit\": 7"),
+        ("--soft-c", "9", "run-c", "\"soft_ceiling\": 9"),
+        ("--ha", "99", "run-d", "\"hard_ceiling\": 99"),
+    ] {
+        let (stdout, _) = run_cli(&["--state", &state, "register", flag, value, run], 0);
+        assert_eq!(stdout, format!("registered {run}\n"), "flag {flag}");
+        assert!(
+            state_text(&dir).contains(field),
+            "flag {flag} must land {field} in the record"
+        );
+    }
+}
+
+#[test]
+fn cli_prove_and_spend_value_option_prefixes_land_their_values() {
+    // The companion abbreviations on prove and spend, the
+    // note and the amount, each staged in abbreviated form
+    // and asserted on the act the full spelling performs,
+    // the proof standing in the log with its instant and
+    // the spend standing in the run's total.
+    let dir = TestDir::new("cli-prove-spend-prefixes");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    run_cli(&["--state", &state, "register", "run-a"], 0);
+    let (stdout, _) = run_cli(
+        &["--state", &state, "prove", "--n", "steady hands", "run-a"],
+        0,
+    );
+    assert_eq!(stdout, "proved run-a\n");
+    // The note itself stands recorded nowhere in the
+    // document, by the contract's own design, so the act
+    // stands judged on the proof the note accompanied, its
+    // record in the log and the last proof instant standing.
+    assert!(state_text(&dir).contains("\"kind\": \"proof\""));
+    assert!(!state_text(&dir).contains("\"last_proof_at\": null"));
+    let (stdout, _) = run_cli(&["--state", &state, "spend", "--am", "5", "run-a"], 0);
+    assert_eq!(stdout, "spend_total 5\n");
+    assert!(state_text(&dir).contains("\"spend_total\": 5"));
+}
+
+#[test]
+fn cli_stage_value_option_prefixes_drive_the_consultation() {
+    // The stage command carries the judge family of value
+    // options, each resolving under the prefix rule. This
+    // pin stages the fixture and model abbreviations on the
+    // fixture drive the suite already uses, asserting the
+    // verdict pattern lands, stages the host context
+    // abbreviation beside the fixture on the same terms, and
+    // stages the timeout and judge argument abbreviations
+    // on the helper form they belong to.
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("escalation")
+        .join("replies")
+        .join("DM-E01.json");
+    let fixture_text = fixture.to_string_lossy().into_owned();
+    let dir = TestDir::new("cli-stage-prefixes-fixture");
+    let switch = cli_switch_at_warn(&dir);
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (stdout, _) = run_cli(
+        &[
+            "--state",
+            &state,
+            "stage",
+            "run-a",
+            "--judge-f",
+            &fixture_text,
+            "--judge-m",
+            "jev-1.13.0",
+        ],
+        0,
+    );
+    assert!(stdout.contains("verdict escalate"), "{stdout}");
+    assert_eq!(
+        last_record(&switch).model_verdict.as_deref(),
+        Some("escalate")
+    );
+    let dir_host = TestDir::new("cli-stage-prefixes-host");
+    let switch_host = cli_switch_at_warn(&dir_host);
+    let state_host = state_path(&dir_host).to_string_lossy().into_owned();
+    let (stdout, _) = run_cli(
+        &[
+            "--state",
+            &state_host,
+            "stage",
+            "run-a",
+            "--judge-fixture",
+            &fixture_text,
+            "--judge-model",
+            "jev-1.13.0",
+            "--ho",
+            "signals reported by the host",
+        ],
+        0,
+    );
+    assert!(stdout.contains("verdict escalate"), "{stdout}");
+    assert_eq!(
+        last_record(&switch_host).model_verdict.as_deref(),
+        Some("escalate")
+    );
+    // Portability adaptation exercises shell helper forwarding on Unix.
+    #[cfg(unix)]
+    {
+        let dir_t = TestDir::new("cli-stage-prefixes-timeout");
+        let switch_t = cli_switch_at_warn(&dir_t);
+        let state_t = state_path(&dir_t).to_string_lossy().into_owned();
+        let helper_t = write_helper(
+            &dir_t,
+            "reply-helper.sh",
+            "#!/bin/sh\nprintf '%s' '{\"model\": \"jev-1.14.0\", \"choice\": {\"label\": \"escalate\", \"confidence\": 0.8}, \"score\": {\"level\": 6}}'\n",
+        );
+        let helper_t_text = helper_t.to_string_lossy().into_owned();
+        let (stdout, _) = run_cli(
+            &[
+                "--state",
+                &state_t,
+                "stage",
+                "run-a",
+                "--judge",
+                &helper_t_text,
+                "--judge-t",
+                "5",
+            ],
+            0,
+        );
+        assert!(stdout.contains("verdict escalate"), "{stdout}");
+        assert_eq!(
+            last_record(&switch_t).model_verdict.as_deref(),
+            Some("escalate")
+        );
+        let dir_a = TestDir::new("cli-stage-prefixes-arg");
+        let switch_a = cli_switch_at_warn(&dir_a);
+        let state_a = state_path(&dir_a).to_string_lossy().into_owned();
+        let helper_a = write_helper(
+            &dir_a,
+            "arg-helper.sh",
+            "#!/bin/sh\n[ \"$1\" = \"marker\" ] || exit 4\nprintf '%s' '{\"model\": \"jev-1.14.0\", \"choice\": {\"label\": \"escalate\", \"confidence\": 0.8}, \"score\": {\"level\": 6}}'\n",
+        );
+        let helper_a_text = helper_a.to_string_lossy().into_owned();
+        let (stdout, _) = run_cli(
+            &[
+                "--state",
+                &state_a,
+                "stage",
+                "run-a",
+                "--judge",
+                &helper_a_text,
+                "--judge-a",
+                "marker",
+            ],
+            0,
+        );
+        assert!(stdout.contains("verdict escalate"), "{stdout}");
+        assert_eq!(
+            last_record(&switch_a).model_verdict.as_deref(),
+            Some("escalate")
+        );
+    }
+}
+
+#[test]
+fn cli_pull_help_prefix_prints_the_subcommand_help() {
+    // The help flag's own abbreviation on a subcommand, the
+    // one prefix seat the ambiguous staging does not cover,
+    // asserted against the full spelling's text whole.
+    let dir = TestDir::new("cli-pull-help-prefix");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (help, _) = run_cli(&["--state", &state, "pull", "--help"], 0);
+    let (stdout, stderr) = run_cli(&["--state", &state, "pull", "--he"], 0);
+    assert_eq!(stdout, help);
+    assert_eq!(stderr, "");
+}
+
 // Portability adaptation because raw byte OsStrings are a Unix shape,
 // and APFS on macOS refuses invalid UTF-8 filenames while Windows uses
 // cli_handles_unpaired_surrogate_os_strings_on_windows below.
