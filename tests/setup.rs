@@ -792,6 +792,74 @@ fn codepoint_scan_refuses_a_root_that_does_not_stand() {
     assert!(result.stdout.is_empty(), "{}", result.stdout);
 }
 
+// The read permission removal can only be staged
+// through the Unix permission surface.
+#[cfg(unix)]
+#[test]
+fn codepoint_scan_refuses_a_file_it_cannot_read() {
+    // The root refusal pin covers a root that does not
+    // stand, and the undecodable pin a read that starts and
+    // fails to decode, so a read refused below the root,
+    // where the walk has already gathered the file, stood
+    // covered by neither, and a scanner that skipped such a
+    // file silently would report a partial tree as scanned.
+    // This pin stages a regular file below the root with
+    // its read permission removed. It first probes its own
+    // staging, because a host running the suite with
+    // privilege reads through the removed permission, and
+    // there the denial stands down rather than judging a
+    // host difference as a scanner difference. Where the
+    // denial holds, the scan must refuse the whole tree at
+    // exit two, naming the staged file, with no count
+    // reported over it.
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir("unreadable-file");
+    let file = dir.join("note.md");
+    std::fs::write(&file, "a\u{2014}b").unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&file).is_ok() {
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        return;
+    }
+    let result = scan_tree(&dir);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(result.status, 2);
+    assert!(result.stderr.contains("scan error"), "{}", result.stderr);
+    assert!(result.stderr.contains("note.md"), "{}", result.stderr);
+    assert!(!result.stdout.contains("count"), "{}", result.stdout);
+}
+
+// The listing permission removal can only be staged
+// through the Unix permission surface.
+#[cfg(unix)]
+#[test]
+fn codepoint_scan_refuses_a_directory_it_cannot_list() {
+    // The companion seat below the root is a subdirectory
+    // whose listing is refused, where the walk reaches the
+    // directory and cannot read what stands inside it. This
+    // pin stages that directory holding one dash file, with
+    // the same probe and stand down as its companion, and
+    // where the denial holds the scan must refuse the whole
+    // tree at exit two, naming the staged directory, with no
+    // count reported over it.
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir("unlistable-dir");
+    let sub = dir.join("sealed");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::write(sub.join("note.md"), "a\u{2014}b").unwrap();
+    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_dir(&sub).is_ok() {
+        std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
+    let result = scan_tree(&dir);
+    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(result.status, 2);
+    assert!(result.stderr.contains("scan error"), "{}", result.stderr);
+    assert!(result.stderr.contains("sealed"), "{}", result.stderr);
+    assert!(!result.stdout.contains("count"), "{}", result.stdout);
+}
+
 #[test]
 fn codepoint_scan_refuses_an_extra_argument() {
     // DM-A25: the scanner read its root from the first
