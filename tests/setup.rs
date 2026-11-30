@@ -293,6 +293,15 @@ fn ci_carries_the_fleet_credential_hygiene() {
     // than a moving branch name.
     assert!(text.contains("permissions:"));
     assert!(text.contains("contents: read"));
+    // The read grant standing is not enough on its own, because
+    // a write grant standing beside it in the top level block,
+    // in a per job block, or as the write-all shorthand leaves
+    // every presence above standing while the token stops
+    // being read only. No line of the workflow carries a
+    // permission value of write, and the shorthand stands
+    // nowhere in it.
+    assert!(!text.lines().any(|line| line.contains(": write")));
+    assert!(!text.contains("write-all"));
     assert!(text
         .lines()
         .any(|line| line.trim() == "persist-credentials: false"));
