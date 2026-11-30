@@ -2605,6 +2605,29 @@ fn cli_rejects_an_explicit_value_on_the_help_option() {
 }
 
 #[test]
+fn cli_short_help_spelling_prints_the_whole_help() {
+    // The help drives in the suite run on the long spelling,
+    // so the short spelling stood unjudged, and a parser
+    // that treated it as an unknown option, or printed a
+    // shortened text under it, passed while the operator's
+    // most familiar form behaved otherwise. This pin
+    // performs the help drives a second time with the short
+    // spelling, at the top level and on register, asserting
+    // exit zero and the whole help text equal to the long
+    // spelling's drive, byte for byte.
+    let (help, _) = run_cli(&["--help"], 0);
+    let (stdout, stderr) = run_cli(&["-h"], 0);
+    assert_eq!(stdout, help);
+    assert_eq!(stderr, "");
+    let dir = TestDir::new("cli-short-help");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (reg_help, _) = run_cli(&["--state", &state, "register", "--help"], 0);
+    let (stdout, stderr) = run_cli(&["--state", &state, "register", "-h"], 0);
+    assert_eq!(stdout, reg_help);
+    assert_eq!(stderr, "");
+}
+
+#[test]
 fn cli_inline_value_form_lands_the_value() {
     // The inline value form, the value standing behind an
     // equals sign on the option itself, is the third shape
