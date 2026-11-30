@@ -5742,6 +5742,52 @@ fn dm24_provider_wire_codecs_round_trip_all_five_providers() {
         "https://api.perplexity.ai/v1/decisions"
     );
 
+    // One full identifier per slash arm of the detection
+    // grammar, and the wire name each strip arm resolves
+    // its identifier to, so a dropped prefix arm or strip
+    // refuses here rather than routing a prefixed model to
+    // the wrong provider or sending the prefix on the wire.
+    assert_eq!(
+        detect_provider("google/gemini-decision-1"),
+        DecisionProvider::Google
+    );
+    assert_eq!(
+        detect_provider("openai/gpt-6-luna"),
+        DecisionProvider::OpenAi
+    );
+    assert_eq!(
+        detect_provider("perplexity/pplx-decider-v1.3"),
+        DecisionProvider::Perplexity
+    );
+    assert_eq!(
+        detect_provider("cloudflare/clef"),
+        DecisionProvider::Cloudflare
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::TypeSafe, "typesafe/jev-1.14.0"),
+        "jev-1.14.0"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::Google, "google/models/gemini-decision-1"),
+        "gemini-decision-1"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::Google, "google/gemini-decision-1"),
+        "gemini-decision-1"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::OpenAi, "openai/gpt-6-luna"),
+        "gpt-6-luna"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::Perplexity, "perplexity/pplx-decider-v1.3"),
+        "pplx-decider-v1.3"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::Cloudflare, "cloudflare/clef"),
+        "clef"
+    );
+
     assert_eq!(
         wire_model_name(DecisionProvider::Cloudflare, "clef"),
         "clef"
