@@ -578,6 +578,49 @@ fn codepoint_scan_counts_dashes_across_two_files() {
 }
 
 #[test]
+fn codepoint_scan_counts_dashes_below_the_root() {
+    // Every counting pin stages its dash file at the root's
+    // own level, and the descent evidence elsewhere in the
+    // suite is exclusion and symlink shape evidence, so a
+    // walk that read only the root's own level passed every
+    // counting pin while the gate's subject is the whole
+    // tree. This pin stages one dash file in a plain
+    // subdirectory of the root and a second two levels down,
+    // and asserts the total over both and the report lines
+    // naming the nested paths.
+    let dir = temp_dir("below-root");
+    let plain = dir.join("plain");
+    std::fs::create_dir_all(&plain).unwrap();
+    std::fs::write(plain.join("inner.md"), "a\u{2014}b").unwrap();
+    let deep = dir.join("outer").join("inner");
+    std::fs::create_dir_all(&deep).unwrap();
+    std::fs::write(deep.join("deep.md"), "a\u{2014}b").unwrap();
+    let result = scan_tree(&dir);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 2"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains(&format!(
+            "{}: em dash 1, en dash 0",
+            plain.join("inner.md").display()
+        )),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains(&format!(
+            "{}: em dash 1, en dash 0",
+            deep.join("deep.md").display()
+        )),
+        "{}",
+        result.stdout
+    );
+}
+
+#[test]
 fn codepoint_scan_counts_an_en_dash() {
     let dir = temp_dir("en-dash");
     std::fs::write(dir.join("note.md"), "a\u{2013}b").unwrap();
