@@ -6115,6 +6115,66 @@ fn dm24_provider_alias_forms_normalize_to_the_same_consultation() {
 }
 
 #[test]
+fn dm24_abstention_null_choice_carries_an_in_range_score() {
+    // Both abstention arms run the same optional score step,
+    // which appends an in range score to the normalized
+    // reply and propagates the range refusal on an out of
+    // range one. The round trip pin exercises the other arm
+    // only with an unscored reply, and no pin exercises this
+    // arm with a score at all, so a step that dropped the
+    // score, or swallowed its refusal, passed the suite.
+    // This pin asserts on the normalized text itself that
+    // the score pair stands at the level the direct score
+    // earns, and stages the arm's refusal.
+    let body = "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": null, \"probabilities\": {\"hold\": 0.1, \"escalate\": 0.2, \"de-escalate\": 0.1, \"other\": 0.6}}, \"score\": {\"score\": 4.5}}}";
+    let norm = normalize_provider_reply(body, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+        .unwrap();
+    assert!(norm.contains("\"level\": 6"), "{norm}");
+    assert_eq!(
+        consultation_from_reply_body(&norm, "jev-1.14.0"),
+        Consultation::Abstention {
+            model_name: "jev-1.14.0".to_string(),
+        }
+    );
+    let refused = "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": null}, \"score\": {\"score\": 12}}}";
+    assert!(normalize_provider_reply(
+        refused,
+        Some(DecisionProvider::TypeSafe),
+        Some("jev-1.14.0")
+    )
+    .is_err());
+}
+
+#[test]
+fn dm24_abstention_other_choice_carries_an_in_range_score() {
+    // The companion arm, the choice standing at other, runs
+    // the same optional score step through the same helper,
+    // and the round trip pin's one exercise of it stages an
+    // unscored reply, so the scored path and its refusal
+    // stood unjudged on this arm as well. This pin stages
+    // the arm with the direct score the level pins use and
+    // asserts the pair on the normalized text, then stages
+    // the refusal.
+    let body = "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": \"other\", \"probabilities\": {\"hold\": 0.2, \"escalate\": 0.2, \"de-escalate\": 0.1, \"other\": 0.5}}, \"score\": {\"score\": 4.5}}}";
+    let norm = normalize_provider_reply(body, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+        .unwrap();
+    assert!(norm.contains("\"level\": 6"), "{norm}");
+    assert_eq!(
+        consultation_from_reply_body(&norm, "jev-1.14.0"),
+        Consultation::Abstention {
+            model_name: "jev-1.14.0".to_string(),
+        }
+    );
+    let refused = "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": \"other\", \"probabilities\": {\"hold\": 0.2, \"escalate\": 0.2, \"de-escalate\": 0.1, \"other\": 0.5}}, \"score\": {\"score\": 12}}}";
+    assert!(normalize_provider_reply(
+        refused,
+        Some(DecisionProvider::TypeSafe),
+        Some("jev-1.14.0")
+    )
+    .is_err());
+}
+
+#[test]
 fn dm24_cli_judge_model_flag_selects_and_validates_models() {
     let dir = TestDir::new("dm24-cli-judge-model");
     let switch = cli_switch_at_warn(&dir);
