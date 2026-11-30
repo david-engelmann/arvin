@@ -554,6 +554,52 @@ fn agents_canonical_part_matches_pinned_digest() {
     assert_eq!(digest, CANONICAL_ABOVE_MARKER_SHA256);
 }
 
+/// The highest decision model obligation number the
+/// contract states, read off its own obligation lines, so
+/// a judgement about the stated range follows the contract
+/// when the range moves instead of restating the number.
+fn contract_highest_dm_obligation(contract: &str) -> usize {
+    let mut highest = 0usize;
+    for (index, _) in contract.match_indices("Obligation DM-") {
+        let rest = &contract[index + "Obligation DM-".len()..];
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if !digits.is_empty() && rest[digits.len()..].starts_with(" covers") {
+            highest = highest.max(digits.parse().unwrap());
+        }
+    }
+    highest
+}
+
+/// Whether the README's Status sentence states the
+/// contract's standing obligation range whole.
+fn readme_status_range_matches(readme: &str, contract: &str) -> bool {
+    let highest = contract_highest_dm_obligation(contract);
+    highest > 0
+        && status_section(readme).contains(&format!("obligations DM-1 to DM-{highest} state"))
+}
+
+#[test]
+fn readme_status_range_matches_the_contract_range() {
+    // The Status sentence states the range of obligations
+    // the contract carries, and the sentence is prose no
+    // other pin reads against the contract, so the sentence
+    // restating a stale range passes every gate target while
+    // it understates the contract. This pin asserts the
+    // sentence's range text against the range read off the
+    // contract's own obligation lines. The control is the
+    // stale form the sentence carried before the range last
+    // widened, the DM-26 form, and the reading must refuse
+    // it.
+    let readme = read("README.md");
+    let contract = read("CONTRACT.md");
+    assert!(readme_status_range_matches(&readme, &contract));
+    let highest = contract_highest_dm_obligation(&contract);
+    let standing = format!("obligations DM-1 to DM-{highest} state");
+    let stale = readme.replace(&standing, "obligations DM-1 to DM-26 state");
+    assert!(stale.contains("obligations DM-1 to DM-26 state"));
+    assert!(!readme_status_range_matches(&stale, &contract));
+}
+
 #[test]
 fn readme_has_exactly_one_status_section() {
     let text = read("README.md");
