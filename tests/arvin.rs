@@ -6252,6 +6252,64 @@ fn dm24_payload_grammar_refuses_each_broken_seat() {
 }
 
 #[test]
+fn dm24_verdict_path_refusals_and_the_plain_array_distribution() {
+    // The verdict path of the normalize grammar is where a
+    // reply becomes a decision, and its refusal seats stood
+    // exercised only in passing, so a grammar that admitted
+    // an unknown label, a verdict with no score, or a
+    // probability outside its range would pass while a bad
+    // reply landed as a verdict. This pin stages those
+    // refusals one at a time, and beside them the one
+    // weighted score form the round trip pin never stages,
+    // the plain array of ten numbers.
+    let probs = "{\"hold\": 0.1, \"escalate\": 0.82, \"de-escalate\": 0.05, \"other\": 0.03}";
+    let refusals = [
+        // A choice naming a label outside the verdict labels.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"freeze\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        // A verdict reply with no score entry at all.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}}}}}"
+        ),
+        // A direct score outside zero through nine.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 9.5}}}}}}"
+        ),
+        // A verdict probability outside zero to one, in the
+        // object form and in the array form.
+        "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": \"escalate\", \"probabilities\": {\"hold\": 0.1, \"escalate\": 1.2, \"de-escalate\": 0.05, \"other\": 0.03}}, \"score\": {\"score\": 4.5}}}".to_string(),
+        "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": \"escalate\", \"probabilities\": [{\"value\": \"hold\", \"probability\": 0.1}, {\"value\": \"escalate\", \"probability\": 1.2}, {\"value\": \"de-escalate\", \"probability\": 0.05}, {\"value\": \"other\", \"probability\": 0.03}]}, \"score\": {\"score\": 4.5}}}".to_string(),
+    ];
+    for body in &refusals {
+        assert!(
+            normalize_provider_reply(body, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+                .is_err(),
+            "verdict path staging {body} must refuse"
+        );
+    }
+    // The plain array form of the score distribution, ten
+    // bare numbers weighted by their own index, a half on
+    // each of the first two levels beside a standing
+    // verdict, for a score of 1.0 / 9.0.
+    let plain = format!(
+        "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"probabilities\": [0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}}}}}}"
+    );
+    let norm =
+        normalize_provider_reply(&plain, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+            .unwrap();
+    assert_eq!(
+        consultation_from_reply_body(&norm, "jev-1.14.0"),
+        Consultation::Verdict {
+            model_name: "jev-1.14.0".to_string(),
+            verdict: Verdict::Escalate,
+            confidence: 0.82,
+            score: 1.0 / 9.0,
+        }
+    );
+}
+
+#[test]
 fn dm24_abstention_null_choice_carries_an_in_range_score() {
     // Both abstention arms run the same optional score step,
     // which appends an in range score to the normalized
