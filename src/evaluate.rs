@@ -120,11 +120,11 @@ pub(crate) fn reference_instant(run: &Run) -> Instant {
 /// of DM-17.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// Leave the stage standing.
+    /// The model sees no reason to move the stage.
     Hold,
-    /// Raise the stage by one step, when the confidence clears the escalation bar.
+    /// The model recommends raising the stage. The combination rule of DM-15 decides whether it moves.
     Escalate,
-    /// Step the stage down by one step, when the confidence clears the de-escalation bar.
+    /// The model recommends stepping the stage down. The combination rule of DM-15 decides whether it moves.
     DeEscalate,
 }
 

@@ -46,8 +46,8 @@ The output is the same on every run.
 | arvin does | arvin does not |
 | --- | --- |
 | Walk a run down the ladder none, warn, throttle, cut tools, cut budget, kill on missed proofs and spend ceilings | Signal, pause, or kill any process, which the host does against its own processes |
-| Latch kill on an operator pull | Move a stage on its own, because a stage moves only when a host calls an evaluation |
-| Record every evaluation and decision in the decision log of the run, in the same state file | Run a daemon, a watcher, or a network service |
+| Latch kill on an operator pull | Move a stage on its own, because a stage moves only when a host calls an evaluation or pulls the run |
+| Keep a decision log per run in the same state file, with records for registration, proofs, spend reports, pulls, and recorded stage decisions | Run a daemon, a watcher, or a network service |
 | Consult a decision model at the seats the contract names, one step at most and never to kill | Bundle model access, so a live consultation needs a transport or judge program from the operator |
 | Offer the same operations through the command line and a thin Python binding | Share state across machines, since the state is one file for callers on one filesystem |
 

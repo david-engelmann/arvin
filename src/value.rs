@@ -57,7 +57,7 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// The result type of every library call.
+/// The result type of every fallible library call.
 pub type Result<T> = std::result::Result<T, Error>;
 
 pub(crate) fn corrupt(message: String) -> Error {

@@ -115,7 +115,7 @@ pub struct RunSummary {
     pub hard_ceiling: Option<i64>,
     /// The spend reported so far.
     pub spend_total: i64,
-    /// The instant of the latest proof, if one was posted.
+    /// The instant of the latest proof that updated the run, if one did.
     pub last_proof_at: Option<String>,
     /// The recorded stage of the run.
     pub stage: String,
