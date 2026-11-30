@@ -542,6 +542,42 @@ fn codepoint_scan_counts_an_em_dash() {
 }
 
 #[test]
+fn codepoint_scan_counts_dashes_across_two_files() {
+    // Every counting pin in this suite stages one file, so a
+    // scan that stopped at the first file it read, or that
+    // reported a later file against the first file's path,
+    // passed them all. This pin stages two files with unlike
+    // counts under one root and one scan, and asserts the
+    // totals are the sum over both files and that each
+    // report line names its own file with its own counts.
+    let dir = temp_dir("two-files");
+    std::fs::write(dir.join("first.md"), "a\u{2014}b\u{2014}c").unwrap();
+    std::fs::write(dir.join("second.md"), "a\u{2014}b\u{2013}c").unwrap();
+    let result = scan_tree(&dir);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 3"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("en dash U+2013 count 1"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("first.md: em dash 2, en dash 0"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("second.md: em dash 1, en dash 1"),
+        "{}",
+        result.stdout
+    );
+}
+
+#[test]
 fn codepoint_scan_counts_an_en_dash() {
     let dir = temp_dir("en-dash");
     std::fs::write(dir.join("note.md"), "a\u{2013}b").unwrap();
