@@ -1510,6 +1510,26 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
                 assert!(body.contains("REF_TYPE:"));
                 assert!(body.contains("REF_NAME:"));
                 assert!(body.contains("expected = f\"v{ver}\""));
+                // The verify script's judgement lines stand
+                // whole below, because the presences above
+                // leave a dropped comparison, a dropped
+                // manifest source, a loosened message, or a
+                // tag guard softened into a substring all
+                // passing while the parity gate stops judging
+                // what it names.
+                for judgement in [
+                    r#"assert m is not None, "missing __version__ in python/arvin/__init__.py""#,
+                    r#"assert bind_cargo["package"]["version"] == ver, "bindings/Cargo.toml version mismatch""#,
+                    r#"assert pyproject["project"]["version"] == ver, "pyproject.toml version mismatch""#,
+                    r#"assert m.group(1) == ver, "__init__.py __version__ mismatch""#,
+                    r#"if os.environ.get("REF_TYPE") == "tag":"#,
+                    r#"assert actual == expected, f"tag {actual} does not match Cargo.toml {expected}""#,
+                ] {
+                    assert!(
+                        body.contains(judgement),
+                        "verify script missing {judgement}"
+                    );
+                }
             }
             "binaries" => {
                 assert!(body.contains("    needs: verify\n"));
