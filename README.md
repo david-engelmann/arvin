@@ -326,7 +326,7 @@ What is not built. Arvin has no daemon and no watcher, so a stage moves only whe
 
 Closed perfection rounds are 100 of 100. A round counts only when a full cycle of work and audit and review and red team and approval has closed, and seeding and setup are not rounds.
 
-The contract lives in CONTRACT.md, where obligations DM-1 to DM-26 state the stage semantics, the limits, the behaviour of the model seat and its records and provider codecs, the run summary listing and version flag, and the v0.2.0 release packaging rules, and ROADMAP.md records the decision model doctrine the seat implements.
+The contract lives in CONTRACT.md, where obligations DM-1 to DM-28 state the stage semantics, the limits, the behaviour of the model seat and its records and provider codecs, the run summary listing and version flag, the v0.2.0 release packaging rules, the operator guide and the runnable quickstarters and the verified install paths, and the visual assets and contributor documentation and issue templates, and ROADMAP.md records the decision model doctrine the seat implements.
 
 The remote seed was verified on 2026-11-02 against the staged seed and its commit is aa48f0fe5d57b8bc0e01db2c687ed128e1e0f2d4, a parentless commit holding exactly README.md and LICENSE and .gitignore.
 
