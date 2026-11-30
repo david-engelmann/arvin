@@ -5818,7 +5818,21 @@ fn dm24_provider_wire_codecs_round_trip_all_five_providers() {
             "cloudflare_endpoint must reject ({bad_acct:?}, {bad_model:?})"
         );
     }
-    assert!(cloudflare_endpoint(&"a".repeat(128), "clef").is_ok());
+    // The admissions assert the composed address whole,
+    // at the length boundary and on an account carrying an
+    // underscore, so an admission that composed the wrong
+    // address refuses here rather than in the field.
+    assert_eq!(
+        cloudflare_endpoint(&"a".repeat(128), "clef").unwrap(),
+        format!(
+            "https://api.cloudflare.com/client/v4/accounts/{}/ai/run/@cf/cloudflare/clef",
+            "a".repeat(128)
+        )
+    );
+    assert_eq!(
+        cloudflare_endpoint("synthetic_acct", "clef").unwrap(),
+        "https://api.cloudflare.com/client/v4/accounts/synthetic_acct/ai/run/@cf/cloudflare/clef"
+    );
     match cloudflare_endpoint(&"a".repeat(129), "clef") {
         Err(Error::InvalidRequest(msg)) => assert_eq!(
             msg,
