@@ -6953,7 +6953,16 @@ fn dm25_runs_lists_summaries_without_creating_or_mutating_state() {
 #[test]
 fn dm25_cli_runs_and_version_flags() {
     let expected_version = format!("arvin {}\n", env!("CARGO_PKG_VERSION"));
-    for flag in ["-V", "--version", "--ver", "--v"] {
+    for flag in [
+        "-V",
+        "--v",
+        "--ve",
+        "--ver",
+        "--vers",
+        "--versi",
+        "--versio",
+        "--version",
+    ] {
         let (stdout, stderr) = run_cli(&[flag], 0);
         assert_eq!(stdout, expected_version, "flag {flag}");
         assert_eq!(stderr, "");
@@ -6962,6 +6971,11 @@ fn dm25_cli_runs_and_version_flags() {
     assert!(
         ver_err.contains("argument -V/--version: ignored explicit argument '1'"),
         "{ver_err}"
+    );
+    let (_, ver_eq_err) = run_cli(&["--ver=1"], 2);
+    assert!(
+        ver_eq_err.contains("argument -V/--version: ignored explicit argument '1'"),
+        "{ver_eq_err}"
     );
     for flag in ["-V", "--version"] {
         let (ver_dead_code, ver_dead_err) = run_cli_stdout_full(&[flag]);
