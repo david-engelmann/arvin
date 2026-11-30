@@ -2604,6 +2604,43 @@ fn cli_rejects_an_explicit_value_on_the_help_option() {
     );
 }
 
+#[test]
+fn cli_ambiguous_prefix_on_register_refuses() {
+    // The parser's prefix rule resolves an abbreviation
+    // only when it names one option, and its refusal names
+    // the candidates it could match. No pin staged an
+    // ambiguous abbreviation, so a parser that resolved one
+    // silently to the first candidate, or named the wrong
+    // candidates in its refusal, passed the suite. This pin
+    // stages the shortest ambiguous form on register, whose
+    // only matches are the help flag and the hard ceiling.
+    let dir = TestDir::new("cli-ambiguous-register");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (_, stderr) = run_cli(&["--state", &state, "register", "--h", "run-a"], 2);
+    assert!(
+        stderr.contains("ambiguous option: --h could match --help, --hard-ceiling"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn cli_ambiguous_prefix_on_stage_refuses() {
+    // The companion staging on stage, whose judge options
+    // share the longest common stem in the command set, so
+    // the refusal must name all four of them in their
+    // standing order and neither the judge option itself,
+    // which the stem does not prefix, nor the host context.
+    let dir = TestDir::new("cli-ambiguous-stage");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (_, stderr) = run_cli(&["--state", &state, "stage", "--judge-", "run-a"], 2);
+    assert!(
+        stderr.contains(
+            "ambiguous option: --judge- could match --judge-arg, --judge-timeout, --judge-fixture, --judge-model"
+        ),
+        "{stderr}"
+    );
+}
+
 // Portability adaptation because raw byte OsStrings are a Unix shape,
 // and APFS on macOS refuses invalid UTF-8 filenames while Windows uses
 // cli_handles_unpaired_surrogate_os_strings_on_windows below.
