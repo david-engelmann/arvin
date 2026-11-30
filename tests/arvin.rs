@@ -6161,6 +6161,97 @@ fn dm24_provider_alias_forms_normalize_to_the_same_consultation() {
 }
 
 #[test]
+fn dm24_payload_grammar_refuses_each_broken_seat() {
+    // The request grammar is the boundary the judge payload
+    // crosses, and the suite's refusals on it stood at the
+    // model seats and the prefix forms, so a grammar that
+    // grew lax at any other seat, a missing field, a swapped
+    // question kind, a dropped criterion, a short level
+    // list, a non-finite number standing anywhere in the
+    // document, passed while the request went out malformed.
+    // This pin takes the DM-E01 payload and breaks one seat
+    // at a time, each mutation asserting the refusal.
+    let sample = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("escalation")
+            .join("requests")
+            .join("DM-E01.json"),
+    )
+    .expect("sample DM-21 request reads")
+    .replacen("\"jev-1.13.0\"", "\"jev-1.14.0\"", 1);
+    assert!(format_provider_request(&sample, None).is_ok());
+
+    let mut mutations: Vec<(&str, String)> = Vec::new();
+    // The root standing as an array.
+    mutations.push(("root as an array", "[1, 2, 3]".to_string()));
+    // An added field carrying a non-finite number.
+    mutations.push((
+        "an added field carrying 1e500",
+        sample.replacen("{\n", "{\n  \"extra\": 1e500,\n", 1),
+    ));
+    // The model field removed, and the state field removed.
+    mutations.push((
+        "the model field removed",
+        sample.replacen("  \"model\": \"jev-1.14.0\",\n", "", 1),
+    ));
+    let state_at = sample.find("\"state\":").unwrap();
+    let questions_at = sample.find("\"questions\":").unwrap();
+    mutations.push((
+        "the state field removed",
+        format!("{}{}", &sample[..state_at], &sample[questions_at..]),
+    ));
+    // One question only, the score question cut.
+    let score_q_at = sample.find(",\n    {\n      \"kind\": \"score\",").unwrap();
+    let score_q_end = sample.find("\n    }\n  ]").unwrap();
+    mutations.push((
+        "one question only",
+        format!(
+            "{}{}",
+            &sample[..score_q_at],
+            &sample[score_q_end + "\n    }".len()..]
+        ),
+    ));
+    // The two questions' kinds exchanged.
+    mutations.push((
+        "the question kinds exchanged",
+        sample
+            .replace("\"kind\": \"choice\"", "\"kind\": \"KINDX\"")
+            .replace("\"kind\": \"score\"", "\"kind\": \"choice\"")
+            .replace("\"kind\": \"KINDX\"", "\"kind\": \"score\""),
+    ));
+    // The first two labels exchanged.
+    mutations.push((
+        "the first two labels exchanged",
+        sample
+            .replace("\"label\": \"hold\"", "\"label\": \"LABELX\"")
+            .replace("\"label\": \"escalate\"", "\"label\": \"hold\"")
+            .replace("\"label\": \"LABELX\"", "\"label\": \"escalate\""),
+    ));
+    // One label's criterion removed.
+    let crit_at = sample.find("\"criterion\": \"").unwrap();
+    let comma_at = sample[..crit_at].rfind(',').unwrap();
+    let value_start = crit_at + "\"criterion\": \"".len();
+    let value_end = sample[value_start..].find('"').unwrap() + value_start;
+    mutations.push((
+        "one label's criterion removed",
+        format!("{}{}", &sample[..comma_at], &sample[value_end + 1..]),
+    ));
+    // One level removed.
+    mutations.push((
+        "one level removed",
+        sample.replacen(",\n        \"a runaway in progress\"", "", 1),
+    ));
+    for (seat, mutated) in &mutations {
+        assert!(
+            format_provider_request(mutated, None).is_err(),
+            "the payload with {seat} must refuse"
+        );
+    }
+}
+
+#[test]
 fn dm24_abstention_null_choice_carries_an_in_range_score() {
     // Both abstention arms run the same optional score step,
     // which appends an in range score to the normalized
