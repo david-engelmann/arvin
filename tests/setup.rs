@@ -420,6 +420,38 @@ fn codepoint_scan_reports_zero_for_the_repo() {
     assert!(result.stdout.contains("en dash U+2013 count 0"));
 }
 
+#[test]
+fn codepoint_scan_defaults_to_the_working_directory() {
+    // The gate itself drives the scanner with no root, the
+    // bare command the workflow's scan step and this suite's
+    // own scan command constant both name, so the default
+    // the binary falls back to is the working directory the
+    // caller stands in. Every other drive in the suite hands
+    // the root over explicitly, so this pin plants the
+    // working directory and names no root at all.
+    let dir = temp_dir("default-root");
+    std::fs::write(dir.join("note.md"), "a\u{2014}b").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(stdout.contains("em dash U+2014 count 1"), "{stdout}");
+    assert!(stdout.contains("en dash U+2013 count 0"), "{stdout}");
+    assert!(stdout.contains("note.md"), "{stdout}");
+    let clean = temp_dir("default-root-clean");
+    std::fs::write(clean.join("clean.md"), "clean").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+        .current_dir(&clean)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(stdout.contains("em dash U+2014 count 0"), "{stdout}");
+    assert!(stdout.contains("en dash U+2013 count 0"), "{stdout}");
+}
+
 const CANONICAL_ABOVE_MARKER_SHA256: &str =
     "bb3e2fc1790b13729da3495c3f0902b968577f4e45ceb27e48e90b489f36e1a7";
 
