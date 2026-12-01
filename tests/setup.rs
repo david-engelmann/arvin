@@ -1662,14 +1662,23 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
             }
             "wheels" => {
                 assert!(body.contains("    needs: verify\n"));
-                for runner in [
-                    "ubuntu-latest",
-                    "ubuntu-24.04-arm",
+                // The Linux legs stand pinned to the
+                // ubuntu-22.04 runners so the published
+                // wheels carry the manylinux_2_35 tag, and
+                // the entry pairs and the two negative
+                // assertions make a reverted or dropped
+                // Linux leg fail here rather than pass on
+                // a substring the arm entry supplies.
+                for entry in [
+                    "- os: ubuntu-22.04\n            target: x86_64",
+                    "- os: ubuntu-22.04-arm\n            target: aarch64",
                     "macos-latest",
                     "windows-latest",
                 ] {
-                    assert!(body.contains(runner), "missing {runner}");
+                    assert!(body.contains(entry), "missing {entry}");
                 }
+                assert!(!body.contains("ubuntu-latest"));
+                assert!(!body.contains("ubuntu-24.04-arm"));
                 assert!(body.contains("Verify wheel PEP 561 entries"));
             }
             "sdist" => {
