@@ -1627,6 +1627,7 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
             "verify" => {
                 assert!(body.contains("REF_TYPE:"));
                 assert!(body.contains("REF_NAME:"));
+                assert!(body.contains("TAG_INPUT:"));
                 assert!(body.contains("expected = f\"v{ver}\""));
                 // The verify script's judgement lines stand
                 // whole below, because the presences above
@@ -1640,6 +1641,7 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
                     r#"assert bind_cargo["package"]["version"] == ver, "bindings/Cargo.toml version mismatch""#,
                     r#"assert pyproject["project"]["version"] == ver, "pyproject.toml version mismatch""#,
                     r#"assert m.group(1) == ver, "__init__.py __version__ mismatch""#,
+                    r#"assert tag_input == expected, f"input tag {tag_input} does not match Cargo.toml {expected}""#,
                     r#"if os.environ.get("REF_TYPE") == "tag":"#,
                     r#"assert actual == expected, f"tag {actual} does not match Cargo.toml {expected}""#,
                 ] {
@@ -1691,7 +1693,7 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
                     .any(|l| l == "    needs: [verify, binaries, wheels, sdist]"));
                 assert!(header
                     .lines()
-                    .any(|l| l == "    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"));
+                    .any(|l| l == "    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')"));
                 if name == "github-release" {
                     assert!(header.lines().any(|l| l == "      contents: write"));
                 } else {

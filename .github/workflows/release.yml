@@ -5,18 +5,31 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and publish, for example v0.2.1"
+        required: false
+        type: string
 
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   verify:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      commit_sha: ${{ steps.verify_meta.outputs.commit_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -29,6 +42,7 @@ jobs:
         env:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
+          TAG_INPUT: ${{ inputs.tag }}
         run: |
           python - <<'PY'
           import os, pathlib, re, tomllib
@@ -42,11 +56,37 @@ jobs:
           assert bind_cargo["package"]["version"] == ver, "bindings/Cargo.toml version mismatch"
           assert pyproject["project"]["version"] == ver, "pyproject.toml version mismatch"
           assert m.group(1) == ver, "__init__.py __version__ mismatch"
+          expected = f"v{ver}"
+          tag_input = os.environ.get("TAG_INPUT", "")
+          if tag_input:
+              assert tag_input == expected, f"input tag {tag_input} does not match Cargo.toml {expected}"
           if os.environ.get("REF_TYPE") == "tag":
-              expected = f"v{ver}"
               actual = os.environ.get("REF_NAME", "")
               assert actual == expected, f"tag {actual} does not match Cargo.toml {expected}"
           PY
+      - name: Assert the checked out commit is the tag commit
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          tag="$TAG_INPUT"
+          if [ -z "$tag" ] && [ "$REF_TYPE" = "tag" ]; then
+            tag="$REF_NAME"
+          fi
+          if [ -n "$tag" ]; then
+            head_sha="$(git rev-parse HEAD)"
+            tag_sha="$(git rev-parse "refs/tags/${tag}^{commit}")"
+            if [ "$head_sha" != "$tag_sha" ]; then
+              echo "HEAD $head_sha is not tag $tag commit $tag_sha" >&2
+              exit 1
+            fi
+          fi
+      - name: Export the verified commit
+        id: verify_meta
+        shell: bash
+        run: echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Run the local gate
         run: cargo test
       - name: Run the codepoint scan
@@ -90,7 +130,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Assert checkout matches the verified commit
+        env:
+          EXPECTED_SHA: ${{ needs.verify.outputs.commit_sha }}
+        shell: bash
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_SHA" ]; then
+            echo "checkout $actual does not match verified commit $EXPECTED_SHA" >&2
+            exit 1
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -155,7 +207,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Assert checkout matches the verified commit
+        env:
+          EXPECTED_SHA: ${{ needs.verify.outputs.commit_sha }}
+        shell: bash
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_SHA" ]; then
+            echo "checkout $actual does not match verified commit $EXPECTED_SHA" >&2
+            exit 1
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -193,7 +257,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Assert checkout matches the verified commit
+        env:
+          EXPECTED_SHA: ${{ needs.verify.outputs.commit_sha }}
+        shell: bash
+        run: |
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_SHA" ]; then
+            echo "checkout $actual does not match verified commit $EXPECTED_SHA" >&2
+            exit 1
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -211,7 +287,7 @@ jobs:
 
   publish-crates:
     needs: [verify, binaries, wheels, sdist]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -229,7 +305,7 @@ jobs:
 
   publish-pypi:
     needs: [verify, binaries, wheels, sdist]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -246,10 +322,12 @@ jobs:
           name: python-sdist
           path: dist
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
 
   github-release:
     needs: [verify, binaries, wheels, sdist]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -260,5 +338,6 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: release-assets/*
           generate_release_notes: true
