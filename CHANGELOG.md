@@ -2,6 +2,11 @@
 
 All notable changes to arvin are recorded in this file.
 
+## 0.2.1 on 2026-12-01
+
+- Version parity moved to 0.2.1 at every release seat across the Cargo manifests, the Python package, and the project metadata under `DM-26`, with the release workflow verifying the parity and the tag match before any publish leg.
+- Linux release wheels now build on the `ubuntu-22.04` runners, so the published wheels carry the `manylinux_2_35` platform tag and install on systems with older glibc versions under `DM-26`.
+
 ## 0.2.0 on 2026-11-26
 
 - Default decision model advanced to `jev-1.14.0` with backward-compatible reading and replay of recorded `jev-1.13.0` fixtures under `DM-24`.

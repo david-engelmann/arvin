@@ -1473,10 +1473,10 @@ fn checkout_steps_all_disable_credentials(workflow_text: &str) -> usize {
 
 #[test]
 fn dm26_release_packaging_metadata_and_version_parity() {
-    assert_eq!(env!("CARGO_PKG_VERSION"), "0.2.0");
+    assert_eq!(env!("CARGO_PKG_VERSION"), "0.2.1");
     let cargo_toml = read("Cargo.toml");
     for required in [
-        "version = \"0.2.0\"",
+        "version = \"0.2.1\"",
         "rust-version = \"1.91\"",
         "default-run = \"arvin\"",
         "readme = \"README.md\"",
@@ -1494,17 +1494,17 @@ fn dm26_release_packaging_metadata_and_version_parity() {
         assert!(cargo_toml.contains(required), "missing {required}");
     }
     let bind_cargo = read("bindings/Cargo.toml");
-    assert!(bind_cargo.contains("version = \"0.2.0\""));
+    assert!(bind_cargo.contains("version = \"0.2.1\""));
     assert!(bind_cargo.contains("publish = false"));
     assert!(!root().join("bindings/pyproject.toml").exists());
     let pyproject = read("pyproject.toml");
-    assert!(pyproject.contains("version = \"0.2.0\""));
+    assert!(pyproject.contains("version = \"0.2.1\""));
     assert!(pyproject.contains("readme = \"README.md\""));
     assert!(pyproject.contains("manifest-path = \"bindings/Cargo.toml\""));
     assert!(pyproject.contains("python-source = \"python\""));
     assert!(pyproject.contains("[project.urls]"));
     let init_py = read("python/arvin/__init__.py");
-    assert!(init_py.contains("__version__ = \"0.2.0\""));
+    assert!(init_py.contains("__version__ = \"0.2.1\""));
     assert!(init_py.contains("\"__version__\""));
     assert!(root().join("python/arvin/py.typed").is_file());
     assert!(root().join("python/arvin/__init__.pyi").is_file());
@@ -1514,9 +1514,10 @@ fn dm26_release_packaging_metadata_and_version_parity() {
         .output()
         .unwrap();
     assert_eq!(ver_out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&ver_out.stdout), "arvin 0.2.0\n");
+    assert_eq!(String::from_utf8_lossy(&ver_out.stdout), "arvin 0.2.1\n");
 
     let changelog = read("CHANGELOG.md");
+    assert!(changelog.contains("## 0.2.1"));
     assert!(changelog.contains("## 0.2.0"));
     assert!(changelog.contains("## 0.1.0"));
     let security = read("SECURITY.md");
@@ -1661,14 +1662,23 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
             }
             "wheels" => {
                 assert!(body.contains("    needs: verify\n"));
-                for runner in [
-                    "ubuntu-latest",
-                    "ubuntu-24.04-arm",
+                // The Linux legs stand pinned to the
+                // ubuntu-22.04 runners so the published
+                // wheels carry the manylinux_2_35 tag, and
+                // the entry pairs and the two negative
+                // assertions make a reverted or dropped
+                // Linux leg fail here rather than pass on
+                // a substring the arm entry supplies.
+                for entry in [
+                    "- os: ubuntu-22.04\n            target: x86_64",
+                    "- os: ubuntu-22.04-arm\n            target: aarch64",
                     "macos-latest",
                     "windows-latest",
                 ] {
-                    assert!(body.contains(runner), "missing {runner}");
+                    assert!(body.contains(entry), "missing {entry}");
                 }
+                assert!(!body.contains("ubuntu-latest"));
+                assert!(!body.contains("ubuntu-24.04-arm"));
                 assert!(body.contains("Verify wheel PEP 561 entries"));
             }
             "sdist" => {
