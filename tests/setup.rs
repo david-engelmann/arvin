@@ -1663,8 +1663,8 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
             "wheels" => {
                 assert!(body.contains("    needs: verify\n"));
                 // The Linux legs stand pinned to the
-                // ubuntu-22.04 runners so the published
-                // wheels carry the manylinux_2_35 tag, and
+                // ubuntu-22.04 runners, and the published
+                // wheels carry the manylinux_2_34 tag, and
                 // the entry pairs and the two negative
                 // assertions make a reverted or dropped
                 // Linux leg fail here rather than pass on
