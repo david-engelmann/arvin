@@ -284,6 +284,69 @@ fn ci_binding_job_runs_both_binding_suites() {
 }
 
 #[test]
+fn ci_trigger_block_names_push_and_pull_request() {
+    // Every reader of the workflow in this suite starts at
+    // or below the permissions block, so the trigger block
+    // above it is read by no pin, and a workflow that lost
+    // its pull request trigger would keep every job
+    // assertion green while pull requests stopped being
+    // gated at all. This pin reads the block standing
+    // between the on entry and the permissions entry and
+    // asserts both events stand named in it.
+    let text = read(".github/workflows/ci.yml");
+    let lines: Vec<&str> = text.lines().collect();
+    let on_at = lines
+        .iter()
+        .position(|line| *line == "on:")
+        .expect("the workflow carries a trigger block");
+    let permissions_at = lines
+        .iter()
+        .position(|line| *line == "permissions:")
+        .expect("the workflow carries a permissions block");
+    let trigger: Vec<&&str> = lines
+        .iter()
+        .skip(on_at)
+        .take(permissions_at - on_at)
+        .collect();
+    assert!(
+        trigger.iter().any(|line| line.trim() == "push:"),
+        "{trigger:?}"
+    );
+    assert!(
+        trigger.iter().any(|line| line.trim() == "pull_request:"),
+        "{trigger:?}"
+    );
+}
+
+#[test]
+fn ci_binding_job_stands_undisabled_at_its_head() {
+    // The binding job's suites are judged by section, so a
+    // disablement standing at the binding job's head leaves
+    // every assertion over the section true of a job that
+    // never runs. This pin asserts the job stands and stands
+    // undisabled at its head, and stages the disablement
+    // against that head in every spelling the parser pins
+    // assert, the reading naming the job disabled under each.
+    let ci_text = read(".github/workflows/ci.yml");
+    assert!(job_sections(&ci_text)
+        .iter()
+        .any(|(name, _)| name == "binding"));
+    assert!(!job_head_is_disabled(&ci_text, "binding"));
+    let binding_head = "  binding:\n    runs-on: ubuntu-latest";
+    assert!(ci_text.contains(binding_head));
+    for flag in FALSE_SPELLINGS {
+        let disabled = ci_text.replace(
+            binding_head,
+            &format!("  binding:\n    if: {flag}\n    runs-on: ubuntu-latest"),
+        );
+        assert!(
+            job_head_is_disabled(&disabled, "binding"),
+            "the binding job must read disabled under {flag}"
+        );
+    }
+}
+
+#[test]
 fn ci_carries_the_fleet_credential_hygiene() {
     let text = read(".github/workflows/ci.yml");
     // The workflow asks for no more than it uses. Its token
@@ -293,9 +356,22 @@ fn ci_carries_the_fleet_credential_hygiene() {
     // than a moving branch name.
     assert!(text.contains("permissions:"));
     assert!(text.contains("contents: read"));
-    assert!(text
-        .lines()
-        .any(|line| line.trim() == "persist-credentials: false"));
+    // The read grant standing is not enough on its own, because
+    // a write grant standing beside it in the top level block,
+    // in a per job block, or as the write-all shorthand leaves
+    // every presence above standing while the token stops
+    // being read only. No line of the workflow carries a
+    // permission value of write, and the shorthand stands
+    // nowhere in it.
+    assert!(!text.lines().any(|line| line.contains(": write")));
+    assert!(!text.contains("write-all"));
+    // The setting stands per checkout step in the workflow,
+    // the workflow carrying the step once per job, so its
+    // judgement runs over each step's own block rather than
+    // over the whole text, where one step's false setting
+    // would cover the other step's omission or true value.
+    assert_eq!(checkout_steps_all_disable_credentials(&text), 2);
+    assert!(!text.contains("persist-credentials: true"));
     assert!(!text.contains("rust-toolchain@master"));
     assert!(toolchain_pins_all_full(&text));
 }
@@ -345,7 +421,16 @@ fn ci_gate_parser_skips_a_step_disabled_with_if_false() {
     let ci_text = read(".github/workflows/ci.yml");
     let gate_step = "      - name: Run the local gate\n        run: cargo test";
     assert!(ci_text.contains(gate_step));
-    for flag in ["false", "\"false\"", "${{ false }}", "${{false}}"] {
+    for flag in [
+        "false",
+        "\"false\"",
+        "'false'",
+        "False",
+        "${{ false }}",
+        "${{ false}}",
+        "${{false}}",
+        "${{ 'false'}}",
+    ] {
         let disabled = ci_text.replace(
             gate_step,
             &format!(
@@ -363,7 +448,16 @@ fn ci_gate_parser_rejects_a_job_disabled_with_if_false() {
     let ci_text = read(".github/workflows/ci.yml");
     let job_head = "  test:\n    runs-on: ubuntu-latest";
     assert!(ci_text.contains(job_head));
-    for flag in ["false", "\"false\"", "${{ false }}", "${{false}}"] {
+    for flag in [
+        "false",
+        "\"false\"",
+        "'false'",
+        "False",
+        "${{ false }}",
+        "${{ false}}",
+        "${{false}}",
+        "${{ 'false'}}",
+    ] {
         let disabled = ci_text.replace(
             job_head,
             &format!("  test:\n    if: {flag}\n    runs-on: ubuntu-latest"),
@@ -407,6 +501,38 @@ fn codepoint_scan_reports_zero_for_the_repo() {
     assert!(result.stdout.contains("en dash U+2013 count 0"));
 }
 
+#[test]
+fn codepoint_scan_defaults_to_the_working_directory() {
+    // The gate itself drives the scanner with no root, the
+    // bare command the workflow's scan step and this suite's
+    // own scan command constant both name, so the default
+    // the binary falls back to is the working directory the
+    // caller stands in. Every other drive in the suite hands
+    // the root over explicitly, so this pin plants the
+    // working directory and names no root at all.
+    let dir = temp_dir("default-root");
+    std::fs::write(dir.join("note.md"), "a\u{2014}b").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(stdout.contains("em dash U+2014 count 1"), "{stdout}");
+    assert!(stdout.contains("en dash U+2013 count 0"), "{stdout}");
+    assert!(stdout.contains("note.md"), "{stdout}");
+    let clean = temp_dir("default-root-clean");
+    std::fs::write(clean.join("clean.md"), "clean").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+        .current_dir(&clean)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(stdout.contains("em dash U+2014 count 0"), "{stdout}");
+    assert!(stdout.contains("en dash U+2013 count 0"), "{stdout}");
+}
+
 const CANONICAL_ABOVE_MARKER_SHA256: &str =
     "bb3e2fc1790b13729da3495c3f0902b968577f4e45ceb27e48e90b489f36e1a7";
 
@@ -426,6 +552,52 @@ fn agents_canonical_part_matches_pinned_digest() {
         .map(|byte| format!("{byte:02x}"))
         .collect();
     assert_eq!(digest, CANONICAL_ABOVE_MARKER_SHA256);
+}
+
+/// The highest decision model obligation number the
+/// contract states, read off its own obligation lines, so
+/// a judgement about the stated range follows the contract
+/// when the range moves instead of restating the number.
+fn contract_highest_dm_obligation(contract: &str) -> usize {
+    let mut highest = 0usize;
+    for (index, _) in contract.match_indices("Obligation DM-") {
+        let rest = &contract[index + "Obligation DM-".len()..];
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if !digits.is_empty() && rest[digits.len()..].starts_with(" covers") {
+            highest = highest.max(digits.parse().unwrap());
+        }
+    }
+    highest
+}
+
+/// Whether the README's Status sentence states the
+/// contract's standing obligation range whole.
+fn readme_status_range_matches(readme: &str, contract: &str) -> bool {
+    let highest = contract_highest_dm_obligation(contract);
+    highest > 0
+        && status_section(readme).contains(&format!("obligations DM-1 to DM-{highest} state"))
+}
+
+#[test]
+fn readme_status_range_matches_the_contract_range() {
+    // The Status sentence states the range of obligations
+    // the contract carries, and the sentence is prose no
+    // other pin reads against the contract, so the sentence
+    // restating a stale range passes every gate target while
+    // it understates the contract. This pin asserts the
+    // sentence's range text against the range read off the
+    // contract's own obligation lines. The control is the
+    // stale form the sentence carried before the range last
+    // widened, the DM-26 form, and the reading must refuse
+    // it.
+    let readme = read("README.md");
+    let contract = read("CONTRACT.md");
+    assert!(readme_status_range_matches(&readme, &contract));
+    let highest = contract_highest_dm_obligation(&contract);
+    let standing = format!("obligations DM-1 to DM-{highest} state");
+    let stale = readme.replace(&standing, "obligations DM-1 to DM-26 state");
+    assert!(stale.contains("obligations DM-1 to DM-26 state"));
+    assert!(!readme_status_range_matches(&stale, &contract));
 }
 
 #[test]
@@ -448,6 +620,85 @@ fn codepoint_scan_counts_an_em_dash() {
     assert!(result.stdout.contains("em dash U+2014 count 1"));
     assert!(result.stdout.contains("en dash U+2013 count 0"));
     assert!(result.stdout.contains("note.md"));
+}
+
+#[test]
+fn codepoint_scan_counts_dashes_across_two_files() {
+    // Every counting pin in this suite stages one file, so a
+    // scan that stopped at the first file it read, or that
+    // reported a later file against the first file's path,
+    // passed them all. This pin stages two files with unlike
+    // counts under one root and one scan, and asserts the
+    // totals are the sum over both files and that each
+    // report line names its own file with its own counts.
+    let dir = temp_dir("two-files");
+    std::fs::write(dir.join("first.md"), "a\u{2014}b\u{2014}c").unwrap();
+    std::fs::write(dir.join("second.md"), "a\u{2014}b\u{2013}c").unwrap();
+    let result = scan_tree(&dir);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 3"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("en dash U+2013 count 1"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("first.md: em dash 2, en dash 0"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("second.md: em dash 1, en dash 1"),
+        "{}",
+        result.stdout
+    );
+}
+
+#[test]
+fn codepoint_scan_counts_dashes_below_the_root() {
+    // Every counting pin stages its dash file at the root's
+    // own level, and the descent evidence elsewhere in the
+    // suite is exclusion and symlink shape evidence, so a
+    // walk that read only the root's own level passed every
+    // counting pin while the gate's subject is the whole
+    // tree. This pin stages one dash file in a plain
+    // subdirectory of the root and a second two levels down,
+    // and asserts the total over both and the report lines
+    // naming the nested paths.
+    let dir = temp_dir("below-root");
+    let plain = dir.join("plain");
+    std::fs::create_dir_all(&plain).unwrap();
+    std::fs::write(plain.join("inner.md"), "a\u{2014}b").unwrap();
+    let deep = dir.join("outer").join("inner");
+    std::fs::create_dir_all(&deep).unwrap();
+    std::fs::write(deep.join("deep.md"), "a\u{2014}b").unwrap();
+    let result = scan_tree(&dir);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 2"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains(&format!(
+            "{}: em dash 1, en dash 0",
+            plain.join("inner.md").display()
+        )),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains(&format!(
+            "{}: em dash 1, en dash 0",
+            deep.join("deep.md").display()
+        )),
+        "{}",
+        result.stdout
+    );
 }
 
 #[test]
@@ -509,6 +760,82 @@ fn codepoint_scan_fails_loudly_on_undecodable_input() {
     assert!(result.stderr.contains("note.md"));
 }
 
+// The name carrying a byte outside UTF-8 can only be
+// staged through the Unix byte name surface.
+// macOS filesystems refuse to create such a name and
+// the creation answers Illegal byte sequence, so the
+// shape cannot exist there for a scanner to meet. The
+// pin therefore stands on Linux, whose filesystems
+// admit byte names, at full strength.
+#[cfg(target_os = "linux")]
+#[test]
+fn codepoint_scan_counts_a_dash_in_a_file_with_a_non_unicode_name() {
+    // The undecodable pin covers a file whose bytes do not
+    // decode, and nothing staged a file whose name does not
+    // decode, so a scanner that skipped the entries it could
+    // not name, or failed the scan on one, passed the suite
+    // while a real tree carrying such a name went unscanned.
+    // This pin stages a name carrying a byte that is not
+    // valid UTF-8, holding one em dash, beside a clean
+    // control, and asserts the dash inside it is counted.
+    use std::os::unix::ffi::OsStringExt;
+    let dir = temp_dir("non-unicode-name");
+    let name = std::ffi::OsString::from_vec(vec![b'n', 0xff, b'.', b'm', b'd']);
+    std::fs::write(dir.join(name), "a\u{2014}b").unwrap();
+    std::fs::write(dir.join("clean.md"), "clean").unwrap();
+    let result = scan_tree(&dir);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 1"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("en dash U+2013 count 0"),
+        "{}",
+        result.stdout
+    );
+}
+
+// The root name carrying a byte outside UTF-8 can only
+// be staged through the Unix byte name surface.
+// macOS filesystems refuse to create such a name and
+// the creation answers Illegal byte sequence, so the
+// shape cannot exist there for a scanner to meet. The
+// pin therefore stands on Linux, whose filesystems
+// admit byte names, at full strength.
+#[cfg(target_os = "linux")]
+#[test]
+fn codepoint_scan_counts_a_dash_under_a_root_with_a_non_unicode_name() {
+    // The companion pin stages a name that does not decode
+    // on a file below the root, and the root itself is the
+    // one path every scan is handed, so a scanner that
+    // refused or mishandled a root it could not name as text
+    // passed the suite while such a root went unscanned.
+    // This pin stages the root's own name carrying a byte
+    // that is not valid UTF-8, holding one dash file beside
+    // a clean control, and asserts the dash is counted.
+    use std::os::unix::ffi::OsStringExt;
+    let parent = temp_dir("non-unicode-root");
+    let name = std::ffi::OsString::from_vec(vec![b't', 0xff, b'r', b'e', b'e']);
+    let root = parent.join(name);
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("note.md"), "a\u{2014}b").unwrap();
+    std::fs::write(root.join("clean.md"), "clean").unwrap();
+    let result = scan_tree(&root);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 1"),
+        "{}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("en dash U+2013 count 0"),
+        "{}",
+        result.stdout
+    );
+}
+
 #[test]
 fn codepoint_scan_counts_a_dash_in_a_file_with_no_suffix() {
     let dir = temp_dir("no-suffix");
@@ -553,6 +880,126 @@ fn codepoint_scan_refuses_a_root_that_does_not_stand() {
     assert!(result.stderr.contains("scan error"), "{}", result.stderr);
     assert!(result.stderr.contains("no-such-tree"), "{}", result.stderr);
     assert!(result.stdout.is_empty(), "{}", result.stdout);
+}
+
+#[test]
+fn codepoint_scan_refuses_a_regular_file_as_its_root() {
+    // The root refusal pin covers a root that does not
+    // stand, and the root standing as a regular file is the
+    // other root shape that cannot be walked, the more
+    // dangerous one, because a scanner that read the file
+    // itself as the whole tree would report its dash as a
+    // count over a tree that was never walked. This pin
+    // hands the scanner a regular file carrying one em dash
+    // as the scan root itself, and requires the refusal at
+    // exit two, the error line naming the file, and an empty
+    // stdout, no count standing over the file.
+    let dir = temp_dir("file-root");
+    let file = dir.join("note.md");
+    std::fs::write(&file, "a\u{2014}b").unwrap();
+    let result = scan_tree(&file);
+    assert_eq!(result.status, 2);
+    assert!(result.stderr.contains("scan error"), "{}", result.stderr);
+    assert!(result.stderr.contains("note.md"), "{}", result.stderr);
+    assert!(result.stdout.is_empty(), "{}", result.stdout);
+}
+
+// The root symlink can only be staged through the Unix
+// symlink surface.
+#[cfg(unix)]
+#[test]
+fn codepoint_scan_counts_a_dash_below_a_symlinked_root() {
+    // The suite holds that a directory symlink standing
+    // below the root is not descended into, and the root
+    // itself is the other seat, the path the caller hands
+    // over resolved the way the filesystem resolves it.
+    // This pin stages a symlink to a directory holding one
+    // em dash file as the scan root itself, and asserts the
+    // dash beneath the linked root is counted, so the two
+    // seats stand judged apart and neither reading borrows
+    // the other.
+    let dir = temp_dir("linked-root");
+    let real = dir.join("real");
+    std::fs::create_dir_all(&real).unwrap();
+    std::fs::write(real.join("note.md"), "a\u{2014}b").unwrap();
+    let linked = dir.join("linked");
+    std::os::unix::fs::symlink(&real, &linked).unwrap();
+    let result = scan_tree(&linked);
+    assert_eq!(result.status, 1);
+    assert!(
+        result.stdout.contains("em dash U+2014 count 1"),
+        "{}",
+        result.stdout
+    );
+    assert!(result.stdout.contains("note.md"), "{}", result.stdout);
+}
+
+// The read permission removal can only be staged
+// through the Unix permission surface.
+#[cfg(unix)]
+#[test]
+fn codepoint_scan_refuses_a_file_it_cannot_read() {
+    // The root refusal pin covers a root that does not
+    // stand, and the undecodable pin a read that starts and
+    // fails to decode, so a read refused below the root,
+    // where the walk has already gathered the file, stood
+    // covered by neither, and a scanner that skipped such a
+    // file silently would report a partial tree as scanned.
+    // This pin stages a regular file below the root with
+    // its read permission removed. It first probes its own
+    // staging, because a host running the suite with
+    // privilege reads through the removed permission, and
+    // there the denial stands down rather than judging a
+    // host difference as a scanner difference. Where the
+    // denial holds, the scan must refuse the whole tree at
+    // exit two, naming the staged file, with no count
+    // reported over it.
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir("unreadable-file");
+    let file = dir.join("note.md");
+    std::fs::write(&file, "a\u{2014}b").unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&file).is_ok() {
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        return;
+    }
+    let result = scan_tree(&dir);
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(result.status, 2);
+    assert!(result.stderr.contains("scan error"), "{}", result.stderr);
+    assert!(result.stderr.contains("note.md"), "{}", result.stderr);
+    assert!(!result.stdout.contains("count"), "{}", result.stdout);
+}
+
+// The listing permission removal can only be staged
+// through the Unix permission surface.
+#[cfg(unix)]
+#[test]
+fn codepoint_scan_refuses_a_directory_it_cannot_list() {
+    // The companion seat below the root is a subdirectory
+    // whose listing is refused, where the walk reaches the
+    // directory and cannot read what stands inside it. This
+    // pin stages that directory holding one dash file, with
+    // the same probe and stand down as its companion, and
+    // where the denial holds the scan must refuse the whole
+    // tree at exit two, naming the staged directory, with no
+    // count reported over it.
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir("unlistable-dir");
+    let sub = dir.join("sealed");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::write(sub.join("note.md"), "a\u{2014}b").unwrap();
+    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_dir(&sub).is_ok() {
+        std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
+    let result = scan_tree(&dir);
+    std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(result.status, 2);
+    assert!(result.stderr.contains("scan error"), "{}", result.stderr);
+    assert!(result.stderr.contains("sealed"), "{}", result.stderr);
+    assert!(!result.stdout.contains("count"), "{}", result.stdout);
 }
 
 #[test]
@@ -662,6 +1109,118 @@ fn portability_workflow_carries_the_fleet_credential_hygiene() {
     );
     assert!(!port_text.contains("rust-toolchain@master"));
     assert!(toolchain_pins_all_full(&port_text));
+}
+
+/// The run lines one job section carries, each command
+/// read off its own run line inside that section, so a
+/// judgement about one job never borrows a command another
+/// job runs.
+fn section_run_lines(section: &str) -> Vec<String> {
+    section
+        .lines()
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("run: ")
+                .map(|command| command.trim().to_string())
+        })
+        .collect()
+}
+
+/// The trigger block of a workflow, the lines standing
+/// between its on entry and its permissions entry.
+fn trigger_block(workflow_text: &str) -> Vec<String> {
+    let lines: Vec<&str> = workflow_text.lines().collect();
+    let on_at = lines
+        .iter()
+        .position(|line| *line == "on:")
+        .expect("the workflow carries a trigger block");
+    let permissions_at = lines
+        .iter()
+        .position(|line| *line == "permissions:")
+        .expect("the workflow carries a permissions block");
+    lines
+        .iter()
+        .skip(on_at)
+        .take(permissions_at - on_at)
+        .map(|line| line.trim().to_string())
+        .collect()
+}
+
+#[test]
+fn portability_workflow_runs_the_gate_on_both_platforms() {
+    // The portability workflow's own pins judged its
+    // credential hygiene alone, so its trigger block, its
+    // jobs' gate commands, its binding suites, and its job
+    // heads all stood unread, and the workflow could lose
+    // any of them with every pin green while the platforms
+    // it exists to cover stopped being exercised. This pin
+    // reads the workflow whole. Its trigger block names
+    // both events. Each test job's section carries the four
+    // gate commands as run lines. Each binding job's
+    // section names both pytest files. And disablement
+    // staged against one test job head and one binding job
+    // head, in every spelling the parser pins assert, reads
+    // the job disabled through the head reading, while the
+    // standing heads read undisabled.
+    let port_text = read(".github/workflows/portability.yml");
+    let trigger = trigger_block(&port_text);
+    assert!(trigger.iter().any(|line| line == "push:"), "{trigger:?}");
+    assert!(
+        trigger.iter().any(|line| line == "pull_request:"),
+        "{trigger:?}"
+    );
+    let sections = job_sections(&port_text);
+    for job in ["test-macos", "test-windows"] {
+        let (_, body) = sections
+            .iter()
+            .find(|(name, _)| name == job)
+            .unwrap_or_else(|| panic!("the portability workflow carries no {job} job"));
+        let runs = section_run_lines(body);
+        for command in [GATE_COMMAND, SCAN_COMMAND, FMT_COMMAND, CLIPPY_COMMAND] {
+            assert!(
+                runs.iter().any(|run| run == command),
+                "{job} must run {command}"
+            );
+        }
+    }
+    for job in ["binding-macos", "binding-windows"] {
+        let (_, body) = sections
+            .iter()
+            .find(|(name, _)| name == job)
+            .unwrap_or_else(|| panic!("the portability workflow carries no {job} job"));
+        assert!(
+            body.contains("tests/test_binding_smoke.py"),
+            "{job} must name the binding smoke suite"
+        );
+        assert!(
+            body.contains("tests/test_binding_replay.py"),
+            "{job} must name the binding replay suite"
+        );
+    }
+    for (job, head) in [
+        ("test-macos", "  test-macos:\n    runs-on: macos-latest"),
+        (
+            "binding-windows",
+            "  binding-windows:\n    runs-on: windows-latest",
+        ),
+    ] {
+        assert!(port_text.contains(head));
+        assert!(!job_head_is_disabled(&port_text, job));
+        let runs_on = head.rsplit('\n').next().unwrap();
+        for flag in FALSE_SPELLINGS {
+            let disabled = port_text.replace(
+                head,
+                &format!(
+                    "{}\n    if: {flag}\n{runs_on}",
+                    head.split('\n').next().unwrap()
+                ),
+            );
+            assert!(
+                job_head_is_disabled(&disabled, job),
+                "the {job} job must read disabled under {flag}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -841,6 +1400,44 @@ fn job_sections(workflow_text: &str) -> Vec<(String, String)> {
     jobs
 }
 
+/// The false spellings the gate parser pins stage, the full
+/// set the reader's grammar judges false.
+const FALSE_SPELLINGS: [&str; 8] = [
+    "false",
+    "\"false\"",
+    "'false'",
+    "False",
+    "${{ false }}",
+    "${{ false}}",
+    "${{false}}",
+    "${{ 'false'}}",
+];
+
+/// Whether the named job's own head, the lines of its
+/// section above its steps, carries an if line the false
+/// grammar judges disabled. The reading stops at the steps
+/// line, so a step's own if line never stands in for the
+/// job's, and a job that does not stand reads undisabled
+/// here and is caught by the standing assertions instead.
+fn job_head_is_disabled(workflow_text: &str, job: &str) -> bool {
+    let sections = job_sections(workflow_text);
+    let Some((_, body)) = sections.iter().find(|(name, _)| name == job) else {
+        return false;
+    };
+    for line in body.lines() {
+        if line.trim_start().starts_with("steps:") {
+            break;
+        }
+        let trimmed = line.trim();
+        if let Some(value) = trimmed.strip_prefix("if:") {
+            if if_value_is_false(value) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 fn checkout_steps_all_disable_credentials(workflow_text: &str) -> usize {
     let mut count = 0usize;
     for (_, body) in job_sections(workflow_text) {
@@ -928,6 +1525,67 @@ fn dm26_release_packaging_metadata_and_version_parity() {
 }
 
 #[test]
+fn dm26_release_verify_job_runs_the_whole_gate() {
+    // The dm26 hygiene pin reads the release workflow's
+    // credentials and its verify script, and no pin read
+    // the verify job's own steps, so the job the whole
+    // release waits on could lose its gate commands, its
+    // packaging check, or its binding suites, or stand
+    // disabled at its head, with every pin green. This pin
+    // reads the verify section through the section reader.
+    // The section carries the four gate commands and the
+    // packaging line as run lines and names both binding
+    // pytest files. And disablement staged against the
+    // verify head and the binaries head, in every spelling
+    // the parser pins assert, reads the job disabled
+    // through the head reading, while the standing heads
+    // read undisabled.
+    let rel_text = read(".github/workflows/release.yml");
+    let jobs = job_sections(&rel_text);
+    let (_, verify) = jobs
+        .iter()
+        .find(|(name, _)| name == "verify")
+        .expect("the release workflow carries a verify job");
+    let runs = section_run_lines(verify);
+    for command in [
+        GATE_COMMAND,
+        SCAN_COMMAND,
+        FMT_COMMAND,
+        CLIPPY_COMMAND,
+        "cargo package --locked -p arvin",
+    ] {
+        assert!(
+            runs.iter().any(|run| run == command),
+            "the verify job must run {command}"
+        );
+    }
+    assert!(
+        verify.contains("tests/test_binding_smoke.py"),
+        "the verify job must name the binding smoke suite"
+    );
+    assert!(
+        verify.contains("tests/test_binding_replay.py"),
+        "the verify job must name the binding replay suite"
+    );
+    for (job, head) in [
+        ("verify", "  verify:\n    runs-on: ubuntu-latest"),
+        ("binaries", "  binaries:\n    needs: verify"),
+    ] {
+        assert!(rel_text.contains(head));
+        assert!(!job_head_is_disabled(&rel_text, job));
+        let first = head.split('\n').next().unwrap();
+        let rest = head.rsplit('\n').next().unwrap();
+        for flag in FALSE_SPELLINGS {
+            let disabled = rel_text.replace(head, &format!("{first}\n    if: {flag}\n{rest}"));
+            assert!(
+                job_head_is_disabled(&disabled, job),
+                "the {job} job must read disabled under {flag}"
+            );
+        }
+    }
+}
+
+#[test]
 fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
     let rel_text = read(".github/workflows/release.yml");
     assert!(rel_text.contains("permissions:\n  contents: read"));
@@ -969,6 +1627,26 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
                 assert!(body.contains("REF_TYPE:"));
                 assert!(body.contains("REF_NAME:"));
                 assert!(body.contains("expected = f\"v{ver}\""));
+                // The verify script's judgement lines stand
+                // whole below, because the presences above
+                // leave a dropped comparison, a dropped
+                // manifest source, a loosened message, or a
+                // tag guard softened into a substring all
+                // passing while the parity gate stops judging
+                // what it names.
+                for judgement in [
+                    r#"assert m is not None, "missing __version__ in python/arvin/__init__.py""#,
+                    r#"assert bind_cargo["package"]["version"] == ver, "bindings/Cargo.toml version mismatch""#,
+                    r#"assert pyproject["project"]["version"] == ver, "pyproject.toml version mismatch""#,
+                    r#"assert m.group(1) == ver, "__init__.py __version__ mismatch""#,
+                    r#"if os.environ.get("REF_TYPE") == "tag":"#,
+                    r#"assert actual == expected, f"tag {actual} does not match Cargo.toml {expected}""#,
+                ] {
+                    assert!(
+                        body.contains(judgement),
+                        "verify script missing {judgement}"
+                    );
+                }
             }
             "binaries" => {
                 assert!(body.contains("    needs: verify\n"));
