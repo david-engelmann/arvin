@@ -762,7 +762,12 @@ fn codepoint_scan_fails_loudly_on_undecodable_input() {
 
 // The name carrying a byte outside UTF-8 can only be
 // staged through the Unix byte name surface.
-#[cfg(unix)]
+// macOS filesystems refuse to create such a name and
+// the creation answers Illegal byte sequence, so the
+// shape cannot exist there for a scanner to meet. The
+// pin therefore stands on Linux, whose filesystems
+// admit byte names, at full strength.
+#[cfg(target_os = "linux")]
 #[test]
 fn codepoint_scan_counts_a_dash_in_a_file_with_a_non_unicode_name() {
     // The undecodable pin covers a file whose bytes do not
@@ -794,7 +799,12 @@ fn codepoint_scan_counts_a_dash_in_a_file_with_a_non_unicode_name() {
 
 // The root name carrying a byte outside UTF-8 can only
 // be staged through the Unix byte name surface.
-#[cfg(unix)]
+// macOS filesystems refuse to create such a name and
+// the creation answers Illegal byte sequence, so the
+// shape cannot exist there for a scanner to meet. The
+// pin therefore stands on Linux, whose filesystems
+// admit byte names, at full strength.
+#[cfg(target_os = "linux")]
 #[test]
 fn codepoint_scan_counts_a_dash_under_a_root_with_a_non_unicode_name() {
     // The companion pin stages a name that does not decode
