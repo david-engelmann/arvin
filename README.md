@@ -6,7 +6,7 @@ A staged cutoff for agent runs, where a run keeps its tools, budget, and sandbox
 
 Arvin is a staged cutoff carried by a Rust library with a command line and a thin Python binding. A host registers a run against one state file, posts progress proofs and spend reports while the run works, and polls the stage of the run. Arvin walks the stage down its ladder as the triggers trip, and every evaluation and decision stands in the decision log of the run in the same file. Arvin signals no process itself. The host reads the stage and enforces it against its own processes.
 
-[![CI](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml) [![Portability](https://github.com/david-engelmann/arvin/actions/workflows/portability.yml/badge.svg)](https://github.com/david-engelmann/arvin/actions/workflows/portability.yml) [![Crates.io](https://img.shields.io/crates/v/arvin.svg)](https://crates.io/crates/arvin) [![Docs.rs](https://docs.rs/arvin/badge.svg)](https://docs.rs/arvin) [![Release v0.2.0](https://img.shields.io/github/v/release/david-engelmann/arvin)](https://github.com/david-engelmann/arvin/releases/tag/v0.2.0) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml) [![Portability](https://github.com/david-engelmann/arvin/actions/workflows/portability.yml/badge.svg)](https://github.com/david-engelmann/arvin/actions/workflows/portability.yml) [![Crates.io](https://img.shields.io/crates/v/arvin.svg)](https://crates.io/crates/arvin) [![Docs.rs](https://docs.rs/arvin/badge.svg)](https://docs.rs/arvin) [![Release v0.2.1](https://img.shields.io/github/v/release/david-engelmann/arvin)](https://github.com/david-engelmann/arvin/releases/tag/v0.2.1) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [Install](#install) | [Quickstart](#quickstart) | [Architecture](#architecture) | [Usage](#usage) | [Guides and examples](#guides-and-examples) | [Operator Guide](docs/GUIDE.md) | [Contributing](CONTRIBUTING.md) | [Contract](CONTRACT.md)
 
@@ -70,14 +70,14 @@ Arvin depends on none of these. The [Optional composition](#optional-composition
 
 ## Install
 
-Install the `arvin` CLI from Crates.io or from the `v0.2.0` git tag with Cargo, unpack a prebuilt Linux, macOS, or Windows binary archive or install a prebuilt `cp39-abi3` wheel from [the v0.2.0 GitHub Release](https://github.com/david-engelmann/arvin/releases/tag/v0.2.0) (selecting the archive or wheel matching your platform, shown below for Linux `x86_64`), or install the Python binding from the `v0.2.0` git tag with `pip`. Because the crate also ships a `codepoint_scan` helper binary, pass `--bin arvin` when installing with Cargo.
+Install the `arvin` CLI from Crates.io or from the `v0.2.1` git tag with Cargo, unpack a prebuilt Linux, macOS, or Windows binary archive or install a prebuilt `cp39-abi3` wheel from [the v0.2.1 GitHub Release](https://github.com/david-engelmann/arvin/releases/tag/v0.2.1) (selecting the archive or wheel matching your platform, shown below for Linux `x86_64`), or install the Python binding from the `v0.2.1` git tag with `pip`. Because the crate also ships a `codepoint_scan` helper binary, pass `--bin arvin` when installing with Cargo.
 
 ```
 cargo install arvin --bin arvin
-cargo install --git https://github.com/david-engelmann/arvin.git --tag v0.2.0 --bin arvin
-curl -fsSL https://github.com/david-engelmann/arvin/releases/download/v0.2.0/arvin-v0.2.0-x86_64-unknown-linux-gnu.tar.gz | tar -xzf -
-pip install https://github.com/david-engelmann/arvin/releases/download/v0.2.0/arvin-0.2.0-cp39-abi3-manylinux_2_39_x86_64.whl
-pip install "git+https://github.com/david-engelmann/arvin.git@v0.2.0"
+cargo install --git https://github.com/david-engelmann/arvin.git --tag v0.2.1 --bin arvin
+curl -fsSL https://github.com/david-engelmann/arvin/releases/download/v0.2.1/arvin-v0.2.1-x86_64-unknown-linux-gnu.tar.gz | tar -xzf -
+pip install https://github.com/david-engelmann/arvin/releases/download/v0.2.1/arvin-0.2.1-cp39-abi3-manylinux_2_34_x86_64.whl
+pip install "git+https://github.com/david-engelmann/arvin.git@v0.2.1"
 ```
 
 From a local checkout, install the binary with Cargo.
@@ -326,7 +326,7 @@ What is not built. Arvin has no daemon and no watcher, so a stage moves only whe
 
 Closed perfection rounds are 100 of 100. A round counts only when a full cycle of work and audit and review and red team and approval has closed, and seeding and setup are not rounds.
 
-The contract lives in CONTRACT.md, where obligations DM-1 to DM-28 state the stage semantics, the limits, the behaviour of the model seat and its records and provider codecs, the run summary listing and version flag, the v0.2.0 release packaging rules, the operator guide and the runnable quickstarters and the verified install paths, and the visual assets and contributor documentation and issue templates, and ROADMAP.md records the decision model doctrine the seat implements.
+The contract lives in CONTRACT.md, where obligations DM-1 to DM-28 state the stage semantics, the limits, the behaviour of the model seat and its records and provider codecs, the run summary listing and version flag, the v0.2.1 release packaging rules, the operator guide and the runnable quickstarters and the verified install paths, and the visual assets and contributor documentation and issue templates, and ROADMAP.md records the decision model doctrine the seat implements.
 
 The remote seed was verified on 2026-11-02 against the staged seed and its commit is aa48f0fe5d57b8bc0e01db2c687ed128e1e0f2d4, a parentless commit holding exactly README.md and LICENSE and .gitignore.
 

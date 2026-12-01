@@ -2604,6 +2604,313 @@ fn cli_rejects_an_explicit_value_on_the_help_option() {
     );
 }
 
+#[test]
+fn cli_short_help_spelling_prints_the_whole_help() {
+    // The help drives in the suite run on the long spelling,
+    // so the short spelling stood unjudged, and a parser
+    // that treated it as an unknown option, or printed a
+    // shortened text under it, passed while the operator's
+    // most familiar form behaved otherwise. This pin
+    // performs the help drives a second time with the short
+    // spelling, at the top level and on register, asserting
+    // exit zero and the whole help text equal to the long
+    // spelling's drive, byte for byte.
+    let (help, _) = run_cli(&["--help"], 0);
+    let (stdout, stderr) = run_cli(&["-h"], 0);
+    assert_eq!(stdout, help);
+    assert_eq!(stderr, "");
+    let dir = TestDir::new("cli-short-help");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (reg_help, _) = run_cli(&["--state", &state, "register", "--help"], 0);
+    let (stdout, stderr) = run_cli(&["--state", &state, "register", "-h"], 0);
+    assert_eq!(stdout, reg_help);
+    assert_eq!(stderr, "");
+}
+
+#[test]
+fn cli_inline_value_form_lands_the_value() {
+    // The inline value form, the value standing behind an
+    // equals sign on the option itself, is the third shape
+    // the parser takes a value in, beside the full spelling
+    // with a following value and the abbreviated spelling,
+    // and no pin drove it on a value option, so a parser
+    // that refused the form, or took the whole tail as the
+    // value, passed the suite. This pin drives it on
+    // register, the soft ceiling standing in the run's
+    // record at the inline figure, and on prove, the proof
+    // the inline note accompanied standing in the log.
+    let dir = TestDir::new("cli-inline-value");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (stdout, _) = run_cli(
+        &["--state", &state, "register", "--soft-ceiling=9", "run-a"],
+        0,
+    );
+    assert_eq!(stdout, "registered run-a\n");
+    assert!(state_text(&dir).contains("\"soft_ceiling\": 9"));
+    let (stdout, _) = run_cli(&["--state", &state, "prove", "--note=steady", "run-a"], 0);
+    assert_eq!(stdout, "proved run-a\n");
+    assert!(state_text(&dir).contains("\"kind\": \"proof\""));
+    assert!(!state_text(&dir).contains("\"last_proof_at\": null"));
+}
+
+#[test]
+fn cli_top_level_option_prefixes_resolve() {
+    // The top level carries the help flag and the state
+    // option, and the parser's prefix rule resolves their
+    // abbreviations, a surface no pin drove, so a parser
+    // that refused a unique prefix, or resolved one to the
+    // wrong option, passed the suite. This pin drives every
+    // proper prefix of the help flag, asserting the main
+    // help text at exit zero with empty stderr, and every
+    // proper prefix of the state option carrying a staged
+    // state path over a missing state file, asserting the
+    // runs command's empty answer, with the inline form of
+    // one prefix on the same terms.
+    let (help, help_err) = run_cli(&["--help"], 0);
+    assert_eq!(help_err, "");
+    assert!(help.starts_with("usage: arvin"), "{help}");
+    for flag in ["--h", "--he", "--hel"] {
+        let (stdout, stderr) = run_cli(&[flag], 0);
+        assert_eq!(stdout, help, "flag {flag}");
+        assert_eq!(stderr, "", "flag {flag}");
+    }
+    let dir = TestDir::new("cli-top-level-prefixes");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    for flag in ["--s", "--st", "--sta", "--stat"] {
+        let (stdout, stderr) = run_cli(&[flag, &state, "runs"], 0);
+        assert_eq!(stdout, "", "flag {flag}");
+        assert_eq!(stderr, "", "flag {flag}");
+    }
+    let inline = format!("--sta={state}");
+    let (stdout, stderr) = run_cli(&[&inline, "runs"], 0);
+    assert_eq!(stdout, "");
+    assert_eq!(stderr, "");
+}
+
+#[test]
+fn cli_ambiguous_prefix_on_register_refuses() {
+    // The parser's prefix rule resolves an abbreviation
+    // only when it names one option, and its refusal names
+    // the candidates it could match. No pin staged an
+    // ambiguous abbreviation, so a parser that resolved one
+    // silently to the first candidate, or named the wrong
+    // candidates in its refusal, passed the suite. This pin
+    // stages the shortest ambiguous form on register, whose
+    // only matches are the help flag and the hard ceiling.
+    let dir = TestDir::new("cli-ambiguous-register");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (_, stderr) = run_cli(&["--state", &state, "register", "--h", "run-a"], 2);
+    assert!(
+        stderr.contains("ambiguous option: --h could match --help, --hard-ceiling"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn cli_ambiguous_prefix_on_stage_refuses() {
+    // The companion staging on stage, whose judge options
+    // share the longest common stem in the command set, so
+    // the refusal must name all four of them in their
+    // standing order and neither the judge option itself,
+    // which the stem does not prefix, nor the host context.
+    let dir = TestDir::new("cli-ambiguous-stage");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (_, stderr) = run_cli(&["--state", &state, "stage", "--judge-", "run-a"], 2);
+    assert!(
+        stderr.contains(
+            "ambiguous option: --judge- could match --judge-arg, --judge-timeout, --judge-fixture, --judge-model"
+        ),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn cli_register_value_option_prefixes_land_their_values() {
+    // Every value option on register resolves under the
+    // prefix rule, and no pin drove an abbreviated form, so
+    // an abbreviation resolving to the wrong option, or
+    // refusing outright, passed the suite while the stored
+    // record silently carried the default. This pin stages
+    // one abbreviation per value option, each on its own
+    // run, asserting the value stands in the stored record
+    // at the non default figure the abbreviation carried.
+    let dir = TestDir::new("cli-register-prefixes");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    for (flag, value, run, field) in [
+        ("--proof-i", "30", "run-a", "\"proof_interval_seconds\": 30"),
+        ("--missed-l", "7", "run-b", "\"missed_proof_limit\": 7"),
+        ("--soft-c", "9", "run-c", "\"soft_ceiling\": 9"),
+        ("--ha", "99", "run-d", "\"hard_ceiling\": 99"),
+    ] {
+        let (stdout, _) = run_cli(&["--state", &state, "register", flag, value, run], 0);
+        assert_eq!(stdout, format!("registered {run}\n"), "flag {flag}");
+        assert!(
+            state_text(&dir).contains(field),
+            "flag {flag} must land {field} in the record"
+        );
+    }
+}
+
+#[test]
+fn cli_prove_and_spend_value_option_prefixes_land_their_values() {
+    // The companion abbreviations on prove and spend, the
+    // note and the amount, each staged in abbreviated form
+    // and asserted on the act the full spelling performs,
+    // the proof standing in the log with its instant and
+    // the spend standing in the run's total.
+    let dir = TestDir::new("cli-prove-spend-prefixes");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    run_cli(&["--state", &state, "register", "run-a"], 0);
+    let (stdout, _) = run_cli(
+        &["--state", &state, "prove", "--n", "steady hands", "run-a"],
+        0,
+    );
+    assert_eq!(stdout, "proved run-a\n");
+    // The note itself stands recorded nowhere in the
+    // document, by the contract's own design, so the act
+    // stands judged on the proof the note accompanied, its
+    // record in the log and the last proof instant standing.
+    assert!(state_text(&dir).contains("\"kind\": \"proof\""));
+    assert!(!state_text(&dir).contains("\"last_proof_at\": null"));
+    let (stdout, _) = run_cli(&["--state", &state, "spend", "--am", "5", "run-a"], 0);
+    assert_eq!(stdout, "spend_total 5\n");
+    assert!(state_text(&dir).contains("\"spend_total\": 5"));
+}
+
+#[test]
+fn cli_stage_value_option_prefixes_drive_the_consultation() {
+    // The stage command carries the judge family of value
+    // options, each resolving under the prefix rule. This
+    // pin stages the fixture and model abbreviations on the
+    // fixture drive the suite already uses, asserting the
+    // verdict pattern lands, stages the host context
+    // abbreviation beside the fixture on the same terms, and
+    // stages the timeout and judge argument abbreviations
+    // on the helper form they belong to.
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("escalation")
+        .join("replies")
+        .join("DM-E01.json");
+    let fixture_text = fixture.to_string_lossy().into_owned();
+    let dir = TestDir::new("cli-stage-prefixes-fixture");
+    let switch = cli_switch_at_warn(&dir);
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (stdout, _) = run_cli(
+        &[
+            "--state",
+            &state,
+            "stage",
+            "run-a",
+            "--judge-f",
+            &fixture_text,
+            "--judge-m",
+            "jev-1.13.0",
+        ],
+        0,
+    );
+    assert!(stdout.contains("verdict escalate"), "{stdout}");
+    assert_eq!(
+        last_record(&switch).model_verdict.as_deref(),
+        Some("escalate")
+    );
+    let dir_host = TestDir::new("cli-stage-prefixes-host");
+    let switch_host = cli_switch_at_warn(&dir_host);
+    let state_host = state_path(&dir_host).to_string_lossy().into_owned();
+    let (stdout, _) = run_cli(
+        &[
+            "--state",
+            &state_host,
+            "stage",
+            "run-a",
+            "--judge-fixture",
+            &fixture_text,
+            "--judge-model",
+            "jev-1.13.0",
+            "--ho",
+            "signals reported by the host",
+        ],
+        0,
+    );
+    assert!(stdout.contains("verdict escalate"), "{stdout}");
+    assert_eq!(
+        last_record(&switch_host).model_verdict.as_deref(),
+        Some("escalate")
+    );
+    // Portability adaptation exercises shell helper forwarding on Unix.
+    #[cfg(unix)]
+    {
+        let dir_t = TestDir::new("cli-stage-prefixes-timeout");
+        let switch_t = cli_switch_at_warn(&dir_t);
+        let state_t = state_path(&dir_t).to_string_lossy().into_owned();
+        let helper_t = write_helper(
+            &dir_t,
+            "reply-helper.sh",
+            "#!/bin/sh\nprintf '%s' '{\"model\": \"jev-1.14.0\", \"choice\": {\"label\": \"escalate\", \"confidence\": 0.8}, \"score\": {\"level\": 6}}'\n",
+        );
+        let helper_t_text = helper_t.to_string_lossy().into_owned();
+        let (stdout, _) = run_cli(
+            &[
+                "--state",
+                &state_t,
+                "stage",
+                "run-a",
+                "--judge",
+                &helper_t_text,
+                "--judge-t",
+                "5",
+            ],
+            0,
+        );
+        assert!(stdout.contains("verdict escalate"), "{stdout}");
+        assert_eq!(
+            last_record(&switch_t).model_verdict.as_deref(),
+            Some("escalate")
+        );
+        let dir_a = TestDir::new("cli-stage-prefixes-arg");
+        let switch_a = cli_switch_at_warn(&dir_a);
+        let state_a = state_path(&dir_a).to_string_lossy().into_owned();
+        let helper_a = write_helper(
+            &dir_a,
+            "arg-helper.sh",
+            "#!/bin/sh\n[ \"$1\" = \"marker\" ] || exit 4\nprintf '%s' '{\"model\": \"jev-1.14.0\", \"choice\": {\"label\": \"escalate\", \"confidence\": 0.8}, \"score\": {\"level\": 6}}'\n",
+        );
+        let helper_a_text = helper_a.to_string_lossy().into_owned();
+        let (stdout, _) = run_cli(
+            &[
+                "--state",
+                &state_a,
+                "stage",
+                "run-a",
+                "--judge",
+                &helper_a_text,
+                "--judge-a",
+                "marker",
+            ],
+            0,
+        );
+        assert!(stdout.contains("verdict escalate"), "{stdout}");
+        assert_eq!(
+            last_record(&switch_a).model_verdict.as_deref(),
+            Some("escalate")
+        );
+    }
+}
+
+#[test]
+fn cli_pull_help_prefix_prints_the_subcommand_help() {
+    // The help flag's own abbreviation on a subcommand, the
+    // one prefix seat the ambiguous staging does not cover,
+    // asserted against the full spelling's text whole.
+    let dir = TestDir::new("cli-pull-help-prefix");
+    let state = state_path(&dir).to_string_lossy().into_owned();
+    let (help, _) = run_cli(&["--state", &state, "pull", "--help"], 0);
+    let (stdout, stderr) = run_cli(&["--state", &state, "pull", "--he"], 0);
+    assert_eq!(stdout, help);
+    assert_eq!(stderr, "");
+}
+
 // Portability adaptation because raw byte OsStrings are a Unix shape,
 // and APFS on macOS refuses invalid UTF-8 filenames while Windows uses
 // cli_handles_unpaired_surrogate_os_strings_on_windows below.
@@ -5742,6 +6049,52 @@ fn dm24_provider_wire_codecs_round_trip_all_five_providers() {
         "https://api.perplexity.ai/v1/decisions"
     );
 
+    // One full identifier per slash arm of the detection
+    // grammar, and the wire name each strip arm resolves
+    // its identifier to, so a dropped prefix arm or strip
+    // refuses here rather than routing a prefixed model to
+    // the wrong provider or sending the prefix on the wire.
+    assert_eq!(
+        detect_provider("google/gemini-decision-1"),
+        DecisionProvider::Google
+    );
+    assert_eq!(
+        detect_provider("openai/gpt-6-luna"),
+        DecisionProvider::OpenAi
+    );
+    assert_eq!(
+        detect_provider("perplexity/pplx-decider-v1.3"),
+        DecisionProvider::Perplexity
+    );
+    assert_eq!(
+        detect_provider("cloudflare/clef"),
+        DecisionProvider::Cloudflare
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::TypeSafe, "typesafe/jev-1.14.0"),
+        "jev-1.14.0"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::Google, "google/models/gemini-decision-1"),
+        "gemini-decision-1"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::Google, "google/gemini-decision-1"),
+        "gemini-decision-1"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::OpenAi, "openai/gpt-6-luna"),
+        "gpt-6-luna"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::Perplexity, "perplexity/pplx-decider-v1.3"),
+        "pplx-decider-v1.3"
+    );
+    assert_eq!(
+        wire_model_name(DecisionProvider::Cloudflare, "cloudflare/clef"),
+        "clef"
+    );
+
     assert_eq!(
         wire_model_name(DecisionProvider::Cloudflare, "clef"),
         "clef"
@@ -5772,7 +6125,21 @@ fn dm24_provider_wire_codecs_round_trip_all_five_providers() {
             "cloudflare_endpoint must reject ({bad_acct:?}, {bad_model:?})"
         );
     }
-    assert!(cloudflare_endpoint(&"a".repeat(128), "clef").is_ok());
+    // The admissions assert the composed address whole,
+    // at the length boundary and on an account carrying an
+    // underscore, so an admission that composed the wrong
+    // address refuses here rather than in the field.
+    assert_eq!(
+        cloudflare_endpoint(&"a".repeat(128), "clef").unwrap(),
+        format!(
+            "https://api.cloudflare.com/client/v4/accounts/{}/ai/run/@cf/cloudflare/clef",
+            "a".repeat(128)
+        )
+    );
+    assert_eq!(
+        cloudflare_endpoint("synthetic_acct", "clef").unwrap(),
+        "https://api.cloudflare.com/client/v4/accounts/synthetic_acct/ai/run/@cf/cloudflare/clef"
+    );
     match cloudflare_endpoint(&"a".repeat(129), "clef") {
         Err(Error::InvalidRequest(msg)) => assert_eq!(
             msg,
@@ -6023,6 +6390,307 @@ fn dm24_provider_wire_codecs_round_trip_all_five_providers() {
 }
 
 #[test]
+fn dm24_provider_alias_forms_normalize_to_the_same_consultation() {
+    // The round trip pin exercises one spelling per seat,
+    // and the normalize grammar carries an alias at nearly
+    // every seat it reads, each alias a compatibility
+    // behaviour a provider dialect relies on. This pin
+    // drives one valid reply per alias form and asserts
+    // each through the consultation it yields, so an alias
+    // dropped in a refactor refuses here rather than in the
+    // field. The verdict probabilities stand at the round
+    // trip pin's values, the direct score at 4.5 for a level
+    // of 6, and the distribution at a half on each of the
+    // first two levels for a score of 1.0 / 9.0.
+    let probs = "{\"hold\": 0.1, \"escalate\": 0.82, \"de-escalate\": 0.05, \"other\": 0.03}";
+    let dist = "{\"0\": 0.5, \"1\": 0.5, \"2\": 0.0, \"3\": 0.0, \"4\": 0.0, \"5\": 0.0, \"6\": 0.0, \"7\": 0.0, \"8\": 0.0, \"9\": 0.0}";
+    let verdict = Consultation::Verdict {
+        model_name: "jev-1.14.0".to_string(),
+        verdict: Verdict::Escalate,
+        confidence: 0.82,
+        score: 5.0 / 9.0,
+    };
+    let bodies = [
+        // The container under decisions, and under output.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"decisions\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"output\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        // The score entry under risk, in object form and in
+        // array form.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"risk\": {{\"score\": 4.5}}}}}}"
+        ),
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": [{{\"name\": \"verdict\", \"choice\": \"escalate\", \"probabilities\": {probs}}}, {{\"name\": \"risk\", \"score\": 4.5}}]}}"
+        ),
+        // The choice under selected.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"selected\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        // The verdict probabilities under distribution.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"distribution\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        // The direct score under expected.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"expected\": 4.5}}}}}}"
+        ),
+    ];
+    for body in &bodies {
+        let norm =
+            normalize_provider_reply(body, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+                .unwrap_or_else(|err| panic!("alias form {body} must normalize, got {err:?}"));
+        assert_eq!(
+            consultation_from_reply_body(&norm, "jev-1.14.0"),
+            verdict,
+            "alias form {body}"
+        );
+    }
+    // The score probabilities under distribution, whose
+    // consultation carries the weighted score instead.
+    let dist_body = format!(
+        "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"distribution\": {dist}}}}}}}"
+    );
+    let norm = normalize_provider_reply(
+        &dist_body,
+        Some(DecisionProvider::TypeSafe),
+        Some("jev-1.14.0"),
+    )
+    .unwrap();
+    assert_eq!(
+        consultation_from_reply_body(&norm, "jev-1.14.0"),
+        Consultation::Verdict {
+            model_name: "jev-1.14.0".to_string(),
+            verdict: Verdict::Escalate,
+            confidence: 0.82,
+            score: 1.0 / 9.0,
+        }
+    );
+    // An answers array carrying both a score entry and a
+    // risk entry refuses, the one alias seat where the two
+    // spellings collide rather than substitute.
+    let both = format!(
+        "{{\"model\": \"jev-1.14.0\", \"answers\": [{{\"name\": \"verdict\", \"choice\": \"escalate\", \"probabilities\": {probs}}}, {{\"name\": \"score\", \"score\": 4.5}}, {{\"name\": \"risk\", \"score\": 4.5}}]}}"
+    );
+    assert!(
+        normalize_provider_reply(&both, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+            .is_err()
+    );
+}
+
+#[test]
+fn dm24_payload_grammar_refuses_each_broken_seat() {
+    // The request grammar is the boundary the judge payload
+    // crosses, and the suite's refusals on it stood at the
+    // model seats and the prefix forms, so a grammar that
+    // grew lax at any other seat, a missing field, a swapped
+    // question kind, a dropped criterion, a short level
+    // list, a non-finite number standing anywhere in the
+    // document, passed while the request went out malformed.
+    // This pin takes the DM-E01 payload and breaks one seat
+    // at a time, each mutation asserting the refusal.
+    let sample = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("escalation")
+            .join("requests")
+            .join("DM-E01.json"),
+    )
+    .expect("sample DM-21 request reads")
+    .replacen("\"jev-1.13.0\"", "\"jev-1.14.0\"", 1);
+    assert!(format_provider_request(&sample, None).is_ok());
+
+    let mut mutations: Vec<(&str, String)> = Vec::new();
+    // The root standing as an array.
+    mutations.push(("root as an array", "[1, 2, 3]".to_string()));
+    // An added field carrying a non-finite number.
+    mutations.push((
+        "an added field carrying 1e500",
+        sample.replacen("{\n", "{\n  \"extra\": 1e500,\n", 1),
+    ));
+    // The model field removed, and the state field removed.
+    mutations.push((
+        "the model field removed",
+        sample.replacen("  \"model\": \"jev-1.14.0\",\n", "", 1),
+    ));
+    let state_at = sample.find("\"state\":").unwrap();
+    let questions_at = sample.find("\"questions\":").unwrap();
+    mutations.push((
+        "the state field removed",
+        format!("{}{}", &sample[..state_at], &sample[questions_at..]),
+    ));
+    // One question only, the score question cut.
+    let score_q_at = sample.find(",\n    {\n      \"kind\": \"score\",").unwrap();
+    let score_q_end = sample.find("\n    }\n  ]").unwrap();
+    mutations.push((
+        "one question only",
+        format!(
+            "{}{}",
+            &sample[..score_q_at],
+            &sample[score_q_end + "\n    }".len()..]
+        ),
+    ));
+    // The two questions' kinds exchanged.
+    mutations.push((
+        "the question kinds exchanged",
+        sample
+            .replace("\"kind\": \"choice\"", "\"kind\": \"KINDX\"")
+            .replace("\"kind\": \"score\"", "\"kind\": \"choice\"")
+            .replace("\"kind\": \"KINDX\"", "\"kind\": \"score\""),
+    ));
+    // The first two labels exchanged.
+    mutations.push((
+        "the first two labels exchanged",
+        sample
+            .replace("\"label\": \"hold\"", "\"label\": \"LABELX\"")
+            .replace("\"label\": \"escalate\"", "\"label\": \"hold\"")
+            .replace("\"label\": \"LABELX\"", "\"label\": \"escalate\""),
+    ));
+    // One label's criterion removed.
+    let crit_at = sample.find("\"criterion\": \"").unwrap();
+    let comma_at = sample[..crit_at].rfind(',').unwrap();
+    let value_start = crit_at + "\"criterion\": \"".len();
+    let value_end = sample[value_start..].find('"').unwrap() + value_start;
+    mutations.push((
+        "one label's criterion removed",
+        format!("{}{}", &sample[..comma_at], &sample[value_end + 1..]),
+    ));
+    // One level removed.
+    mutations.push((
+        "one level removed",
+        sample.replacen(",\n        \"a runaway in progress\"", "", 1),
+    ));
+    for (seat, mutated) in &mutations {
+        assert!(
+            format_provider_request(mutated, None).is_err(),
+            "the payload with {seat} must refuse"
+        );
+    }
+}
+
+#[test]
+fn dm24_verdict_path_refusals_and_the_plain_array_distribution() {
+    // The verdict path of the normalize grammar is where a
+    // reply becomes a decision, and its refusal seats stood
+    // exercised only in passing, so a grammar that admitted
+    // an unknown label, a verdict with no score, or a
+    // probability outside its range would pass while a bad
+    // reply landed as a verdict. This pin stages those
+    // refusals one at a time, and beside them the one
+    // weighted score form the round trip pin never stages,
+    // the plain array of ten numbers.
+    let probs = "{\"hold\": 0.1, \"escalate\": 0.82, \"de-escalate\": 0.05, \"other\": 0.03}";
+    let refusals = [
+        // A choice naming a label outside the verdict labels.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"freeze\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 4.5}}}}}}"
+        ),
+        // A verdict reply with no score entry at all.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}}}}}"
+        ),
+        // A direct score outside zero through nine.
+        format!(
+            "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"score\": 9.5}}}}}}"
+        ),
+        // A verdict probability outside zero to one, in the
+        // object form and in the array form.
+        "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": \"escalate\", \"probabilities\": {\"hold\": 0.1, \"escalate\": 1.2, \"de-escalate\": 0.05, \"other\": 0.03}}, \"score\": {\"score\": 4.5}}}".to_string(),
+        "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": \"escalate\", \"probabilities\": [{\"value\": \"hold\", \"probability\": 0.1}, {\"value\": \"escalate\", \"probability\": 1.2}, {\"value\": \"de-escalate\", \"probability\": 0.05}, {\"value\": \"other\", \"probability\": 0.03}]}, \"score\": {\"score\": 4.5}}}".to_string(),
+    ];
+    for body in &refusals {
+        assert!(
+            normalize_provider_reply(body, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+                .is_err(),
+            "verdict path staging {body} must refuse"
+        );
+    }
+    // The plain array form of the score distribution, ten
+    // bare numbers weighted by their own index, a half on
+    // each of the first two levels beside a standing
+    // verdict, for a score of 1.0 / 9.0.
+    let plain = format!(
+        "{{\"model\": \"jev-1.14.0\", \"answers\": {{\"verdict\": {{\"choice\": \"escalate\", \"probabilities\": {probs}}}, \"score\": {{\"probabilities\": [0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}}}}}}"
+    );
+    let norm =
+        normalize_provider_reply(&plain, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+            .unwrap();
+    assert_eq!(
+        consultation_from_reply_body(&norm, "jev-1.14.0"),
+        Consultation::Verdict {
+            model_name: "jev-1.14.0".to_string(),
+            verdict: Verdict::Escalate,
+            confidence: 0.82,
+            score: 1.0 / 9.0,
+        }
+    );
+}
+
+#[test]
+fn dm24_abstention_null_choice_carries_an_in_range_score() {
+    // Both abstention arms run the same optional score step,
+    // which appends an in range score to the normalized
+    // reply and propagates the range refusal on an out of
+    // range one. The round trip pin exercises the other arm
+    // only with an unscored reply, and no pin exercises this
+    // arm with a score at all, so a step that dropped the
+    // score, or swallowed its refusal, passed the suite.
+    // This pin asserts on the normalized text itself that
+    // the score pair stands at the level the direct score
+    // earns, and stages the arm's refusal.
+    let body = "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": null, \"probabilities\": {\"hold\": 0.1, \"escalate\": 0.2, \"de-escalate\": 0.1, \"other\": 0.6}}, \"score\": {\"score\": 4.5}}}";
+    let norm = normalize_provider_reply(body, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+        .unwrap();
+    assert!(norm.contains("\"level\": 6"), "{norm}");
+    assert_eq!(
+        consultation_from_reply_body(&norm, "jev-1.14.0"),
+        Consultation::Abstention {
+            model_name: "jev-1.14.0".to_string(),
+        }
+    );
+    let refused = "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": null}, \"score\": {\"score\": 12}}}";
+    assert!(normalize_provider_reply(
+        refused,
+        Some(DecisionProvider::TypeSafe),
+        Some("jev-1.14.0")
+    )
+    .is_err());
+}
+
+#[test]
+fn dm24_abstention_other_choice_carries_an_in_range_score() {
+    // The companion arm, the choice standing at other, runs
+    // the same optional score step through the same helper,
+    // and the round trip pin's one exercise of it stages an
+    // unscored reply, so the scored path and its refusal
+    // stood unjudged on this arm as well. This pin stages
+    // the arm with the direct score the level pins use and
+    // asserts the pair on the normalized text, then stages
+    // the refusal.
+    let body = "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": \"other\", \"probabilities\": {\"hold\": 0.2, \"escalate\": 0.2, \"de-escalate\": 0.1, \"other\": 0.5}}, \"score\": {\"score\": 4.5}}}";
+    let norm = normalize_provider_reply(body, Some(DecisionProvider::TypeSafe), Some("jev-1.14.0"))
+        .unwrap();
+    assert!(norm.contains("\"level\": 6"), "{norm}");
+    assert_eq!(
+        consultation_from_reply_body(&norm, "jev-1.14.0"),
+        Consultation::Abstention {
+            model_name: "jev-1.14.0".to_string(),
+        }
+    );
+    let refused = "{\"model\": \"jev-1.14.0\", \"answers\": {\"verdict\": {\"choice\": \"other\", \"probabilities\": {\"hold\": 0.2, \"escalate\": 0.2, \"de-escalate\": 0.1, \"other\": 0.5}}, \"score\": {\"score\": 12}}}";
+    assert!(normalize_provider_reply(
+        refused,
+        Some(DecisionProvider::TypeSafe),
+        Some("jev-1.14.0")
+    )
+    .is_err());
+}
+
+#[test]
 fn dm24_cli_judge_model_flag_selects_and_validates_models() {
     let dir = TestDir::new("dm24-cli-judge-model");
     let switch = cli_switch_at_warn(&dir);
@@ -6234,18 +6902,105 @@ fn dm24_example_decision_judge_dry_run_matches_provider_codecs() {
         let stdout = String::from_utf8(out.stdout).unwrap();
         let expected_prov = DecisionProvider::from_name(provider).unwrap();
         let rust_wire = format_provider_request(&payload, Some(expected_prov)).unwrap();
+        // The endpoint the dry run reports stands against
+        // the crate's endpoint for the family, the composed
+        // Cloudflare address for the staged synthetic
+        // account, so a script endpoint drifting from the
+        // crate's refuses here rather than in the field.
+        let expected_endpoint = match expected_prov {
+            DecisionProvider::Cloudflare => cloudflare_endpoint("synthetic-acct", "clef").unwrap(),
+            prov => prov.default_endpoint().to_string(),
+        };
         // Verify exact structural JSON equality between Python dry-run body and Rust codec.
         let verify_eq = Command::new(python_bin)
             .args([
                 "-c",
-                "import json, sys; d = json.loads(sys.argv[1]); r = json.loads(sys.argv[2]); assert d['provider'] == sys.argv[3]; assert d['body'] == r, (d['body'], r)",
+                "import json, sys; d = json.loads(sys.argv[1]); r = json.loads(sys.argv[2]); assert d['provider'] == sys.argv[3]; assert d['endpoint'] == sys.argv[4]; assert d['body'] == r, (d['body'], r)",
                 &stdout,
                 &rust_wire,
                 provider,
+                &expected_endpoint,
             ])
             .status()
             .unwrap();
         assert!(verify_eq.success(), "dry-run body mismatch for {provider}");
+    }
+
+    // One offline reply staging per remaining family, each
+    // in the reply shape the round trip pin stages for the
+    // crate, asserting the consultation the script lands is
+    // the one the crate's normalize of the same body yields,
+    // and that it is the consultation the round trip pin
+    // records for the shape.
+    for (provider, model, reply, expected) in [
+        (
+            "google",
+            "gemini-decision-1",
+            "{\"answers\": {\"verdict\": {\"choice\": \"de-escalate\", \"confidence\": 0.40, \"probabilities\": {\"hold\": 0.05, \"escalate\": 0.02, \"de-escalate\": 0.91, \"other\": 0.02}}, \"score\": {\"probabilities\": {\"0\": 0.5, \"1\": 0.5, \"2\": 0.0, \"3\": 0.0, \"4\": 0.0, \"5\": 0.0, \"6\": 0.0, \"7\": 0.0, \"8\": 0.0, \"9\": 0.0}, \"legend\": [\"a\", \"b\"]}}}",
+            Consultation::Verdict {
+                model_name: "gemini-decision-1".to_string(),
+                verdict: Verdict::DeEscalate,
+                confidence: 0.91,
+                score: 1.0 / 9.0,
+            },
+        ),
+        (
+            "openai",
+            "gpt-6-luna",
+            "{\"model\": \"gpt-6-luna\", \"answers\": [{\"type\": \"choice\", \"name\": \"verdict\", \"choice\": \"escalate\", \"confidence\": 0.50, \"probabilities\": [{\"value\": \"hold\", \"probability\": 0.25}, {\"value\": \"escalate\", \"probability\": 0.65}, {\"value\": \"de-escalate\", \"probability\": 0.05}, {\"value\": \"other\", \"probability\": 0.05}]}, {\"type\": \"score\", \"name\": \"score\", \"score\": 0.0}]}",
+            Consultation::Verdict {
+                model_name: "gpt-6-luna".to_string(),
+                verdict: Verdict::Escalate,
+                confidence: 0.65,
+                score: 0.0,
+            },
+        ),
+        (
+            "perplexity",
+            "pplx-decider-v1.3",
+            "{\"model\": \"pplx-decider-v1.3\", \"answers\": {\"verdict\": {\"choice\": \"other\", \"probabilities\": {\"hold\": 0.2, \"escalate\": 0.2, \"de-escalate\": 0.1, \"other\": 0.5}}, \"score\": {\"type\": \"score\", \"score\": null, \"probabilities\": {}}}}",
+            Consultation::Abstention {
+                model_name: "pplx-decider-v1.3".to_string(),
+            },
+        ),
+        (
+            "cloudflare",
+            "clef",
+            "{\"success\": true, \"result\": {\"answers\": {\"verdict\": {\"choice\": \"escalate\", \"probabilities\": {\"hold\": 0.1, \"escalate\": 0.88, \"de-escalate\": 0.01, \"other\": 0.01}}, \"score\": {\"score\": 9.0}}}}",
+            Consultation::Verdict {
+                model_name: "clef".to_string(),
+                verdict: Verdict::Escalate,
+                confidence: 0.88,
+                score: 1.0,
+            },
+        ),
+    ] {
+        let reply_path = dir.path().join(format!("{provider}-reply.json"));
+        std::fs::write(&reply_path, reply).unwrap();
+        let out = Command::new(python_bin)
+            .arg(&script)
+            .arg("--offline-reply")
+            .arg(&reply_path)
+            .arg("--raw-payload")
+            .arg(dir.path().join(format!("{provider}.json")))
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "offline reply for {provider} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let script_consultation = consultation_from_reply_body(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            model,
+        );
+        let crate_norm = normalize_provider_reply(reply, None, Some(model)).unwrap();
+        assert_eq!(
+            script_consultation,
+            consultation_from_reply_body(&crate_norm, model),
+            "the script and the crate disagree on the {provider} reply"
+        );
+        assert_eq!(script_consultation, expected);
     }
 
     // Half-away-from-zero parity on 4.5 -> level 6, duplicate-key rejection -> malformed reply,
@@ -6505,7 +7260,16 @@ fn dm25_runs_lists_summaries_without_creating_or_mutating_state() {
 #[test]
 fn dm25_cli_runs_and_version_flags() {
     let expected_version = format!("arvin {}\n", env!("CARGO_PKG_VERSION"));
-    for flag in ["-V", "--version", "--ver", "--v"] {
+    for flag in [
+        "-V",
+        "--v",
+        "--ve",
+        "--ver",
+        "--vers",
+        "--versi",
+        "--versio",
+        "--version",
+    ] {
         let (stdout, stderr) = run_cli(&[flag], 0);
         assert_eq!(stdout, expected_version, "flag {flag}");
         assert_eq!(stderr, "");
@@ -6514,6 +7278,11 @@ fn dm25_cli_runs_and_version_flags() {
     assert!(
         ver_err.contains("argument -V/--version: ignored explicit argument '1'"),
         "{ver_err}"
+    );
+    let (_, ver_eq_err) = run_cli(&["--ver=1"], 2);
+    assert!(
+        ver_eq_err.contains("argument -V/--version: ignored explicit argument '1'"),
+        "{ver_eq_err}"
     );
     for flag in ["-V", "--version"] {
         let (ver_dead_code, ver_dead_err) = run_cli_stdout_full(&[flag]);
