@@ -1605,7 +1605,11 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
         .collect();
     assert_eq!(
         write_lines,
-        vec!["      id-token: write", "      contents: write"]
+        vec![
+            "      id-token: write",
+            "      id-token: write",
+            "      contents: write"
+        ]
     );
 
     let jobs = job_sections(&rel_text);
@@ -1627,6 +1631,7 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
             "verify" => {
                 assert!(body.contains("REF_TYPE:"));
                 assert!(body.contains("REF_NAME:"));
+                assert!(body.contains("TAG_INPUT:"));
                 assert!(body.contains("expected = f\"v{ver}\""));
                 // The verify script's judgement lines stand
                 // whole below, because the presences above
@@ -1640,6 +1645,7 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
                     r#"assert bind_cargo["package"]["version"] == ver, "bindings/Cargo.toml version mismatch""#,
                     r#"assert pyproject["project"]["version"] == ver, "pyproject.toml version mismatch""#,
                     r#"assert m.group(1) == ver, "__init__.py __version__ mismatch""#,
+                    r#"assert tag_input == expected, f"input tag {tag_input} does not match Cargo.toml {expected}""#,
                     r#"if os.environ.get("REF_TYPE") == "tag":"#,
                     r#"assert actual == expected, f"tag {actual} does not match Cargo.toml {expected}""#,
                 ] {
@@ -1691,19 +1697,102 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
                     .any(|l| l == "    needs: [verify, binaries, wheels, sdist]"));
                 assert!(header
                     .lines()
-                    .any(|l| l == "    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')"));
+                    .any(|l| l == "    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.tag != '')"));
                 if name == "github-release" {
                     assert!(header.lines().any(|l| l == "      contents: write"));
                 } else {
                     assert!(!body.contains("contents: write"));
                 }
-                if name == "publish-pypi" {
-                    assert!(header.lines().any(|l| l == "      id-token: write"));
-                } else {
+                if name == "github-release" {
                     assert!(!body.contains("id-token: write"));
+                    assert!(!header.lines().any(|l| l == "    environment: pypi"));
+                } else {
+                    assert!(header.lines().any(|l| l == "      id-token: write"));
+                    assert!(header.lines().any(|l| l == "    environment: pypi"));
                 }
             }
             other => panic!("unexpected job {other}"),
         }
     }
+}
+
+#[test]
+fn dm26_release_dispatch_and_oidc_machinery() {
+    // The dispatch machinery and the crates.io OIDC route
+    // stand behind no other pin, so a dropped tag input, a
+    // checkout that lost the tag ref form, a missing
+    // verified commit assertion, or a token seat reverted
+    // to the stored secret would all pass while the
+    // workflow loses the re-drive this slice builds. This
+    // pin censuses those seats by count and by body.
+    let rel_text = read(".github/workflows/release.yml");
+    let (header, _) = rel_text
+        .split_once("\njobs:\n")
+        .expect("the release workflow carries a jobs header");
+    assert!(header.contains("  workflow_dispatch:\n    inputs:\n      tag:\n"));
+    assert!(header.contains("        required: false\n        type: string"));
+    assert!(header.contains(
+        "concurrency:\n  group: release-${{ inputs.tag || github.ref_name }}\n  cancel-in-progress: false"
+    ));
+
+    // Every job that checks out (verify, binaries, wheels,
+    // sdist, publish-crates) takes the tag ref form at full
+    // depth, so the tag commit stands in each of them.
+    let ref_form = "ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}";
+    assert_eq!(rel_text.matches(ref_form).count(), 5);
+    assert_eq!(rel_text.matches("fetch-depth: 0").count(), 5);
+
+    // The four downstream jobs that check out assert the
+    // checkout against the commit the verify job exported.
+    assert_eq!(
+        rel_text
+            .matches("EXPECTED_SHA: ${{ needs.verify.outputs.commit_sha }}")
+            .count(),
+        4
+    );
+    assert_eq!(
+        rel_text
+            .matches("Assert checkout matches the verified commit")
+            .count(),
+        4
+    );
+
+    let jobs = job_sections(&rel_text);
+    let (_, verify) = jobs
+        .iter()
+        .find(|(name, _)| name == "verify")
+        .expect("the release workflow carries a verify job");
+    assert!(
+        verify.contains("outputs:\n      commit_sha: ${{ steps.verify_meta.outputs.commit_sha }}")
+    );
+    assert!(verify.contains("Assert the checked out commit is the tag commit"));
+    assert!(verify.contains("id: verify_meta"));
+    assert!(verify.contains("commit_sha=$(git rev-parse HEAD)"));
+
+    // The crates publish job mints its token through the
+    // pinned auth action under the trusted publisher, and
+    // no stored secret seat stands anywhere in the file.
+    let (_, publish_crates) = jobs
+        .iter()
+        .find(|(name, _)| name == "publish-crates")
+        .expect("the release workflow carries a publish-crates job");
+    assert!(publish_crates
+        .contains("rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9"));
+    assert!(publish_crates.contains("id: auth"));
+    assert!(publish_crates.contains("CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}"));
+    assert!(!rel_text.contains("secrets."));
+
+    // The two re-drive seats the dispatch route needs. The
+    // PyPI job skips files the index already holds, and
+    // the release job names its tag from the input.
+    let (_, publish_pypi) = jobs
+        .iter()
+        .find(|(name, _)| name == "publish-pypi")
+        .expect("the release workflow carries a publish-pypi job");
+    assert!(publish_pypi.contains("skip-existing: true"));
+    let (_, github_release) = jobs
+        .iter()
+        .find(|(name, _)| name == "github-release")
+        .expect("the release workflow carries a github-release job");
+    assert!(github_release.contains("tag_name: ${{ inputs.tag || github.ref_name }}"));
 }
