@@ -101,15 +101,25 @@ fn has_non_dir_ancestor(path: &std::path::Path) -> bool {
 /// The standing summary of one registered run under DM-25.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunSummary {
+    /// The run name.
     pub id: String,
+    /// The instant the run was registered.
     pub registered_at: String,
+    /// The proof interval of the run, in seconds, as stored.
     pub proof_interval_seconds: Value,
+    /// The number of missed proofs the run may carry.
     pub missed_proof_limit: i64,
+    /// The soft spend ceiling, if the run has one.
     pub soft_ceiling: Option<i64>,
+    /// The hard spend ceiling, if the run has one.
     pub hard_ceiling: Option<i64>,
+    /// The spend reported so far.
     pub spend_total: i64,
+    /// The instant of the latest proof that updated the run, if one did.
     pub last_proof_at: Option<String>,
+    /// The recorded stage of the run.
     pub stage: String,
+    /// Whether kill has latched on the run.
     pub killed: bool,
 }
 
@@ -121,6 +131,7 @@ pub struct Switch {
 }
 
 impl Switch {
+    /// Open a switch over the state file at the path. Nothing is read until a call.
     pub fn new(path: PathBuf) -> Switch {
         let lock_path = match path.file_name() {
             Some(name) => {

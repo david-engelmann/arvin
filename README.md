@@ -21,6 +21,53 @@ stage warn
 reason missed proofs
 ```
 
+## Run it
+
+From a fresh clone, the bundled example runs inside a temporary directory it removes on exit. It registers a run, posts a proof, reports spend past the soft ceiling, consults the decision model over an offline recorded transport, lists the standing runs, pulls a run to kill, and reads the decision log back. It needs a Rust toolchain, and the first build fetches the crate dependencies. It needs no model access.
+
+```
+git clone https://github.com/david-engelmann/arvin.git
+cd arvin
+cargo run -q --example quickstart
+```
+
+```
+1. registered demo-run
+2. demo-run stage=cut budget reasons=["soft ceiling"]
+3. consult-run model=jev-1.14.0 stage=throttle
+4. standing runs=2
+5. demo-run pulled to kill (log entries=5)
+```
+
+The output is the same on every run.
+
+## Scope and boundaries
+
+| arvin does | arvin does not |
+| --- | --- |
+| Walk a run down the ladder none, warn, throttle, cut tools, cut budget, kill on missed proofs and spend ceilings | Signal, pause, or kill any process, which the host does against its own processes |
+| Latch kill on an operator pull | Move a stage on its own, because a stage moves only when a host calls an evaluation or pulls the run |
+| Keep a decision log per run in the same state file, with records for registration, proofs, spend reports, pulls, and recorded stage decisions | Run a daemon, a watcher, or a network service |
+| Consult a decision model at the seats the contract names, one step at most and never to kill | Bundle model access, so a live consultation needs a transport or judge program from the operator |
+| Offer the same operations through the command line and a thin Python binding | Share state across machines, since the state is one file for callers on one filesystem |
+
+## Related repos
+
+Arvin depends on none of these. The [Optional composition](#optional-composition) section shows how a host can combine them.
+
+- [ironpost](https://github.com/david-engelmann/ironpost), the portcullis tool call firewall, decides whether each proposed call may run while the stage allows tools.
+- [nightlatch](https://github.com/david-engelmann/nightlatch), the deadbolt secrets broker, can cut off every credential grant of a run when its stage reaches cut budget or kill.
+- [mayflybox](https://github.com/david-engelmann/mayflybox), the mayfly sandbox, runs one command in a disposable directory that a host tears down when kill latches.
+- [hookdoctor](https://github.com/david-engelmann/hookdoctor) reports which hooks in an agent harness fire, stay silent, or fire without effect.
+
+## Docs
+
+- [docs/GUIDE.md](docs/GUIDE.md), the operator and integration guide.
+- [CONTRACT.md](CONTRACT.md), the obligations the staged cutoff and the model seat meet.
+- [ROADMAP.md](ROADMAP.md), the decision model doctrine the seat implements.
+- [examples/](examples), the Rust quickstart, the Python supervisor loop, the escalation recording, and the HTTPS judge adapter.
+- [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md).
+
 ## Install
 
 Install the `arvin` CLI from Crates.io or from the `v0.2.1` git tag with Cargo, unpack a prebuilt Linux, macOS, or Windows binary archive or install a prebuilt `cp39-abi3` wheel from [the v0.2.1 GitHub Release](https://github.com/david-engelmann/arvin/releases/tag/v0.2.1) (selecting the archive or wheel matching your platform, shown below for Linux `x86_64`), or install the Python binding from the `v0.2.1` git tag with `pip`. Because the crate also ships a `codepoint_scan` helper binary, pass `--bin arvin` when installing with Cargo.

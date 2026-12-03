@@ -31,17 +31,29 @@ use crate::{
 /// spelling.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Record {
+    /// The position of the record in the run's decision log.
     pub seq: u64,
+    /// The kind of record, registered, proof, spend, pull, or stage.
     pub kind: String,
+    /// The instant of the record, in the spelling the log stores.
     pub at: String,
+    /// The same instant, parsed once from that spelling.
     pub instant: Instant,
+    /// The stage the run stood at when the record was written.
     pub stage: String,
+    /// The triggers the record names.
     pub reasons: Vec<String>,
+    /// The model the record names, on a stage record that carries a consultation.
     pub model_name: Option<String>,
+    /// The verdict label, when the model answered with a verdict.
     pub model_verdict: Option<String>,
+    /// The confidence of that verdict, from 0 to 1.
     pub model_confidence: Option<f64>,
+    /// The runaway likelihood score of that verdict, from 0 to 1.
     pub model_score: Option<f64>,
+    /// The fallback class the consultation ended in, when it ended in one.
     pub fallback_taken: Option<String>,
+    /// The step down ancestry field of DM-22, when the record carries one.
     pub model_ancestry: Option<String>,
 }
 

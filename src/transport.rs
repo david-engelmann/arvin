@@ -262,6 +262,7 @@ pub struct SubprocessTransport {
 }
 
 impl SubprocessTransport {
+    /// Build a transport that runs the program with the arguments, under the timeout.
     pub fn new(
         program: PathBuf,
         args: Vec<String>,

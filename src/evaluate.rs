@@ -15,9 +15,13 @@ use crate::{PROOF_INTERVAL_MAX_SECONDS, STAGES};
 /// log back to find it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StageReport {
+    /// The run the evaluation judged.
     pub run: String,
+    /// The stage the run stands at after the evaluation.
     pub stage: String,
+    /// The triggers that warrant the stage, such as missed proofs.
     pub reasons: Vec<String>,
+    /// The record the evaluation appended to the decision log, if it appended one.
     pub appended: Option<Record>,
 }
 
@@ -116,12 +120,16 @@ pub(crate) fn reference_instant(run: &Run) -> Instant {
 /// of DM-17.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
+    /// The model sees no reason to move the stage.
     Hold,
+    /// The model recommends raising the stage. The combination rule of DM-15 decides whether it moves.
     Escalate,
+    /// The model recommends stepping the stage down. The combination rule of DM-15 decides whether it moves.
     DeEscalate,
 }
 
 impl Verdict {
+    /// The label the decision log and the reply shape carry for this verdict.
     pub fn label(&self) -> &'static str {
         match self {
             Verdict::Hold => "hold",
@@ -146,17 +154,27 @@ impl Verdict {
 /// shape states.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Consultation {
+    /// The model answered with a verdict.
     Verdict {
+        /// The name of the model that answered.
         model_name: String,
+        /// The verdict the model gave.
         verdict: Verdict,
+        /// The confidence of the verdict, from 0 to 1.
         confidence: f64,
+        /// The runaway likelihood score, from 0 to 1.
         score: f64,
     },
+    /// A well formed reply that reports no decision.
     Abstention {
+        /// The name of the model that abstained.
         model_name: String,
     },
+    /// A transport failure with nothing parsed.
     CallFailed,
+    /// A completed call whose reply body is empty.
     Silence,
+    /// A reply body that does not parse to the reply shape or breaks one of its rules.
     MalformedReply,
 }
 
@@ -168,7 +186,9 @@ pub enum Consultation {
 /// fallback outcome carries no reply a name could be read
 /// from.
 pub trait ModelTransport {
+    /// Show the model the rendered vignette and return the consultation outcome.
     fn consult(&self, vignette: &str) -> Consultation;
+    /// The name of the model this transport is pinned to.
     fn pinned_model_name(&self) -> &str;
 }
 
@@ -187,6 +207,7 @@ pub struct FixtureTransport {
 }
 
 impl FixtureTransport {
+    /// Build a fixture transport pinned to the model name, answering the replies in order.
     pub fn new(model_name: &str, replies: Vec<Consultation>) -> FixtureTransport {
         FixtureTransport {
             model_name: model_name.to_string(),
