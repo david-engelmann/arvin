@@ -16,7 +16,37 @@ use sha2::{Digest, Sha256};
 
 const MARKER: &str = "<!-- repo annex below this line -->";
 const GATE_COMMAND: &str = "cargo test";
-const SCAN_COMMAND: &str = "cargo run --bin codepoint_scan";
+// Mechanical consequence of obligation DM-29 isolating codepoint_scan into crates/codepoint_scan.
+const SCAN_COMMAND: &str = "cargo run -p codepoint_scan";
+
+// Mechanical consequence of isolating codepoint_scan into unpublished workspace member
+// crates/codepoint_scan so bare `cargo install arvin` installs a single binary.
+fn codepoint_scan_bin() -> &'static Path {
+    static BIN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    BIN.get_or_init(|| {
+        let main_exe = PathBuf::from(env!("CARGO_BIN_EXE_arvin"));
+        let exe_name = if cfg!(windows) {
+            "codepoint_scan.exe"
+        } else {
+            "codepoint_scan"
+        };
+        let sibling = main_exe.parent().expect("bin parent").join(exe_name);
+        if !sibling.is_file() {
+            let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+            let mut cmd = Command::new(cargo);
+            cmd.args(["build", "-p", "codepoint_scan"])
+                .current_dir(env!("CARGO_MANIFEST_DIR"));
+            if let Some(target_dir) = main_exe.parent().and_then(Path::parent) {
+                cmd.env("CARGO_TARGET_DIR", target_dir);
+            }
+            let status = cmd.status().expect("build codepoint_scan");
+            assert!(status.success(), "cargo build -p codepoint_scan failed");
+        }
+        assert!(sibling.is_file(), "missing {}", sibling.display());
+        sibling
+    })
+}
+
 const FMT_COMMAND: &str = "cargo fmt --check";
 const CLIPPY_COMMAND: &str = "cargo clippy --all-targets -- -D warnings";
 
@@ -106,7 +136,9 @@ fn readme_status_states_one_hundred_of_one_hundred() {
     // bare count is a substring of every two digit count that
     // ends in the same digit and a pin on it would pass over
     // a wrong statement of the closed rounds.
-    assert!(status.contains("Closed perfection rounds are 100 of 100."));
+    // Mechanical consequence of obligation DM-29 retiring the internal rounds-ledger sentence
+    // from public copy while preserving the seed SHA and contract obligation range.
+    assert!(!status.contains("Closed perfection rounds"));
     assert!(status.contains("aa48f0fe5d57b8bc0e01db2c687ed128e1e0f2d4"));
 }
 
@@ -482,7 +514,7 @@ struct ScanOutput {
 }
 
 fn scan_tree(root: &Path) -> ScanOutput {
-    let output = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+    let output = Command::new(codepoint_scan_bin())
         .arg(root)
         .output()
         .unwrap();
@@ -512,7 +544,7 @@ fn codepoint_scan_defaults_to_the_working_directory() {
     // working directory and names no root at all.
     let dir = temp_dir("default-root");
     std::fs::write(dir.join("note.md"), "a\u{2014}b").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+    let output = Command::new(codepoint_scan_bin())
         .current_dir(&dir)
         .output()
         .unwrap();
@@ -523,7 +555,7 @@ fn codepoint_scan_defaults_to_the_working_directory() {
     assert!(stdout.contains("note.md"), "{stdout}");
     let clean = temp_dir("default-root-clean");
     std::fs::write(clean.join("clean.md"), "clean").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+    let output = Command::new(codepoint_scan_bin())
         .current_dir(&clean)
         .output()
         .unwrap();
@@ -1013,7 +1045,7 @@ fn codepoint_scan_refuses_an_extra_argument() {
     let second = temp_dir("extra-arg-second");
     std::fs::write(first.join("clean.md"), "clean").unwrap();
     std::fs::write(second.join("clean.md"), "clean").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+    let output = Command::new(codepoint_scan_bin())
         .arg(&first)
         .arg(&second)
         .output()
@@ -1068,7 +1100,7 @@ fn codepoint_scan_reports_a_failed_output_write() {
     let dir = temp_dir("full-output");
     std::fs::write(dir.join("note.md"), "a\u{2014}b").unwrap();
     let dead = dead_stream();
-    let output = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+    let output = Command::new(codepoint_scan_bin())
         .arg(&dir)
         .stdout(dead)
         .stderr(std::process::Stdio::piped())
@@ -1085,7 +1117,7 @@ fn codepoint_scan_reports_a_failed_output_write() {
 fn codepoint_scan_extra_argument_on_dead_stderr_exits_two() {
     let dir = temp_dir("extra-arg-dead-stderr");
     std::fs::write(dir.join("clean.md"), "clean").unwrap();
-    let status = Command::new(env!("CARGO_BIN_EXE_codepoint_scan"))
+    let status = Command::new(codepoint_scan_bin())
         .arg(&dir)
         .arg("second-root")
         .stdout(std::process::Stdio::null())
@@ -1473,15 +1505,17 @@ fn checkout_steps_all_disable_credentials(workflow_text: &str) -> usize {
 
 #[test]
 fn dm26_release_packaging_metadata_and_version_parity() {
-    assert_eq!(env!("CARGO_PKG_VERSION"), "0.2.1");
+    // Mechanical consequence of obligation DM-29 advancing package version parity to 0.3.0
+    // and pointing homepage at the GitHub Pages operator handbook.
+    assert_eq!(env!("CARGO_PKG_VERSION"), "0.3.0");
     let cargo_toml = read("Cargo.toml");
     for required in [
-        "version = \"0.2.1\"",
+        "version = \"0.3.0\"",
         "rust-version = \"1.91\"",
         "default-run = \"arvin\"",
         "readme = \"README.md\"",
         "repository = \"https://github.com/david-engelmann/arvin\"",
-        "homepage = \"https://github.com/david-engelmann/arvin\"",
+        "homepage = \"https://david-engelmann.github.io/arvin/\"",
         "documentation = \"https://docs.rs/arvin\"",
         "keywords = [",
         "categories = [",
@@ -1494,17 +1528,17 @@ fn dm26_release_packaging_metadata_and_version_parity() {
         assert!(cargo_toml.contains(required), "missing {required}");
     }
     let bind_cargo = read("bindings/Cargo.toml");
-    assert!(bind_cargo.contains("version = \"0.2.1\""));
+    assert!(bind_cargo.contains("version = \"0.3.0\""));
     assert!(bind_cargo.contains("publish = false"));
     assert!(!root().join("bindings/pyproject.toml").exists());
     let pyproject = read("pyproject.toml");
-    assert!(pyproject.contains("version = \"0.2.1\""));
+    assert!(pyproject.contains("version = \"0.3.0\""));
     assert!(pyproject.contains("readme = \"README.md\""));
     assert!(pyproject.contains("manifest-path = \"bindings/Cargo.toml\""));
     assert!(pyproject.contains("python-source = \"python\""));
     assert!(pyproject.contains("[project.urls]"));
     let init_py = read("python/arvin/__init__.py");
-    assert!(init_py.contains("__version__ = \"0.2.1\""));
+    assert!(init_py.contains("__version__ = \"0.3.0\""));
     assert!(init_py.contains("\"__version__\""));
     assert!(root().join("python/arvin/py.typed").is_file());
     assert!(root().join("python/arvin/__init__.pyi").is_file());
@@ -1514,14 +1548,16 @@ fn dm26_release_packaging_metadata_and_version_parity() {
         .output()
         .unwrap();
     assert_eq!(ver_out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&ver_out.stdout), "arvin 0.2.1\n");
+    assert_eq!(String::from_utf8_lossy(&ver_out.stdout), "arvin 0.3.0\n");
 
     let changelog = read("CHANGELOG.md");
+    assert!(changelog.contains("## 0.3.0"));
     assert!(changelog.contains("## 0.2.1"));
     assert!(changelog.contains("## 0.2.0"));
     assert!(changelog.contains("## 0.1.0"));
     let security = read("SECURITY.md");
-    assert!(security.contains("0.2.x"));
+    assert!(security.contains("0.3.x"));
+    assert!(security.contains("https://github.com/david-engelmann/arvin/security/advisories/new"));
     assert!(security.contains("GitHub Security Advisories"));
 }
 
@@ -1795,4 +1831,391 @@ fn dm26_release_dispatch_and_oidc_machinery() {
         .find(|(name, _)| name == "github-release")
         .expect("the release workflow carries a github-release job");
     assert!(github_release.contains("tag_name: ${{ inputs.tag || github.ref_name }}"));
+    assert!(github_release.contains("release-assets/SHA256SUMS.txt"));
+    assert!(github_release.contains("tr -d '\\r'"));
+    assert!(rel_text.contains("newline=\"\\n\""));
+}
+
+#[test]
+fn dm29_workspace_scanner_isolation_and_single_binary_root() {
+    let root_cargo = read("Cargo.toml");
+    assert_eq!(
+        root_cargo.matches("[[bin]]").count(),
+        1,
+        "root Cargo.toml must declare exactly one [[bin]] target so bare cargo install works"
+    );
+    assert!(!root_cargo.contains("name = \"codepoint_scan\""));
+    assert!(root_cargo.contains("\"crates/codepoint_scan\""));
+    assert!(root_cargo.contains("[package.metadata.binstall]"));
+
+    let scan_cargo = read("crates/codepoint_scan/Cargo.toml");
+    assert!(scan_cargo.contains("name = \"codepoint_scan\""));
+    assert!(scan_cargo.contains("version = \"0.3.0\""));
+    assert!(scan_cargo.contains("publish = false"));
+    assert!(!root().join("src/bin/codepoint_scan.rs").exists());
+    assert!(root().join("crates/codepoint_scan/src/main.rs").is_file());
+}
+
+#[test]
+fn dm29_completions_cover_all_four_shells_and_refusal_edges() {
+    let help = Command::new(env!("CARGO_BIN_EXE_arvin"))
+        .args(["completions", "--help"])
+        .output()
+        .unwrap();
+    assert_eq!(help.status.code(), Some(0));
+    let help_out = String::from_utf8_lossy(&help.stdout);
+    assert!(
+        help_out.contains("completions") && help_out.contains("bash"),
+        "{help_out}"
+    );
+
+    for (shell, marker) in [
+        ("bash", "complete -F _arvin_completions arvin"),
+        ("zsh", "#compdef arvin"),
+        ("fish", "complete -c arvin"),
+        (
+            "powershell",
+            "Register-ArgumentCompleter -Native -CommandName arvin",
+        ),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_arvin"))
+            .args(["completions", shell])
+            .output()
+            .unwrap();
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "shell {shell} stderr={}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            text.contains(marker),
+            "shell {shell} output missing {marker}: {text}"
+        );
+        assert!(out.stderr.is_empty());
+    }
+
+    for bad_args in [
+        &["completions"][..],
+        &["completions", "tcsh"][..],
+        &["completions", "bash", "extra"][..],
+    ] {
+        let bad = Command::new(env!("CARGO_BIN_EXE_arvin"))
+            .args(bad_args)
+            .output()
+            .unwrap();
+        assert_eq!(bad.status.code(), Some(2), "args {bad_args:?}");
+        assert!(bad.stdout.is_empty(), "args {bad_args:?}");
+        assert!(!bad.stderr.is_empty(), "args {bad_args:?}");
+    }
+    let with_state = Command::new(env!("CARGO_BIN_EXE_arvin"))
+        .args(["--state", "ignored.json", "completions", "bash"])
+        .output()
+        .unwrap();
+    assert_eq!(with_state.status.code(), Some(2));
+    assert!(with_state.stdout.is_empty());
+    let main_help = Command::new(env!("CARGO_BIN_EXE_arvin"))
+        .arg("--help")
+        .output()
+        .unwrap();
+    assert_eq!(main_help.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&main_help.stdout).contains("completions"));
+    let dd_help = Command::new(env!("CARGO_BIN_EXE_arvin"))
+        .args(["completions", "--", "--help"])
+        .output()
+        .unwrap();
+    assert_eq!(dd_help.status.code(), Some(2));
+    assert!(dd_help.stdout.is_empty());
+
+    let broken = Command::new(env!("CARGO_BIN_EXE_arvin"))
+        .args(["completions", "bash"])
+        .stdout(dead_stream())
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .unwrap();
+    assert_eq!(broken.status.code(), Some(1));
+    assert!(!broken.stderr.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
+    let script = root().join("install.sh");
+    assert!(script.is_file());
+    let syntax = Command::new("sh").arg("-n").arg(&script).status().unwrap();
+    assert!(syntax.success(), "install.sh failed POSIX syntax check");
+
+    let help = Command::new("sh")
+        .arg(&script)
+        .arg("--help")
+        .output()
+        .unwrap();
+    assert_eq!(help.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&help.stdout).contains("Usage: install.sh"));
+
+    let dir = temp_dir("install-sh-verify");
+    let stage_src = dir.join("src-stage");
+    let mirror = dir.join("mirror");
+    let bin_dest = dir.join("bin-ok");
+    let bin_bad = dir.join("bin-tampered");
+    std::fs::create_dir_all(&stage_src).unwrap();
+    std::fs::create_dir_all(&mirror).unwrap();
+
+    let fake_bin = stage_src.join("arvin");
+    std::fs::write(&fake_bin, "#!/bin/sh\necho installed-arvin-0.3.0\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&fake_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    std::fs::write(stage_src.join("LICENSE"), "MIT License\n").unwrap();
+    std::fs::write(stage_src.join("README.md"), "# arvin\n").unwrap();
+
+    let target = "x86_64-unknown-linux-gnu";
+    let archive_name = format!("arvin-v0.3.0-{target}.tar.gz");
+    let archive_path = mirror.join(&archive_name);
+    let tar_status = Command::new("tar")
+        .args(["-czf"])
+        .arg(&archive_path)
+        .arg("-C")
+        .arg(&stage_src)
+        .args(["arvin", "LICENSE", "README.md"])
+        .status()
+        .unwrap();
+    assert!(tar_status.success(), "tar archive creation failed");
+
+    let archive_bytes = std::fs::read(&archive_path).unwrap();
+    let digest = {
+        let mut h = Sha256::new();
+        h.update(&archive_bytes);
+        let raw = h.finalize();
+        let mut s = String::with_capacity(64);
+        for b in raw {
+            s.push_str(&format!("{b:02x}"));
+        }
+        s
+    };
+    std::fs::write(
+        mirror.join("SHA256SUMS.txt"),
+        // Include Windows CRLF line ending to verify install.sh strips CR cleanly.
+        format!("{digest}  *{archive_name}\r\n"),
+    )
+    .unwrap();
+
+    let base_url = format!("file://{}", mirror.display());
+    let ok_install = Command::new("sh")
+        .arg(&script)
+        .args([
+            "--version",
+            "0.3.0",
+            "--target",
+            target,
+            "--base-url",
+            &base_url,
+            "--bin-dir",
+            &bin_dest.display().to_string(),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        ok_install.status.code(),
+        Some(0),
+        "install.sh failed: stdout={} stderr={}",
+        String::from_utf8_lossy(&ok_install.stdout),
+        String::from_utf8_lossy(&ok_install.stderr)
+    );
+    let installed_exe = bin_dest.join("arvin");
+    assert!(installed_exe.is_file());
+    let ran = Command::new(&installed_exe).output().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stdout),
+        "installed-arvin-0.3.0\n"
+    );
+
+    // Tamper with one byte of the archive while keeping SHA256SUMS.txt unchanged:
+    // install.sh must refuse the digest mismatch and leave bin-tampered absent.
+    let mut tampered = archive_bytes;
+    let last = tampered.len() - 1;
+    tampered[last] ^= 0x5a;
+    std::fs::write(&archive_path, tampered).unwrap();
+
+    let bad_install = Command::new("sh")
+        .arg(&script)
+        .args([
+            "--version",
+            "v0.3.0",
+            "--target",
+            target,
+            "--base-url",
+            &base_url,
+            "--bin-dir",
+            &bin_bad.display().to_string(),
+        ])
+        .output()
+        .unwrap();
+    assert_ne!(bad_install.status.code(), Some(0));
+    assert!(
+        String::from_utf8_lossy(&bad_install.stderr).contains("SHA-256 mismatch"),
+        "{}",
+        String::from_utf8_lossy(&bad_install.stderr)
+    );
+    assert!(!bin_bad.join("arvin").exists());
+
+    // Verify fallback to companion .sha256 file when SHA256SUMS.txt is absent, with HOME unset.
+    std::fs::write(
+        &archive_path,
+        std::fs::read(mirror.join(&archive_name)).unwrap(),
+    )
+    .unwrap();
+    // Restore valid archive bytes and test .sha256 fallback:
+    let tar_restore = Command::new("tar")
+        .args(["-czf"])
+        .arg(&archive_path)
+        .arg("-C")
+        .arg(&stage_src)
+        .args(["arvin", "LICENSE", "README.md"])
+        .status()
+        .unwrap();
+    assert!(tar_restore.success());
+    let valid_bytes = std::fs::read(&archive_path).unwrap();
+    let valid_digest = {
+        let mut h = Sha256::new();
+        h.update(&valid_bytes);
+        let raw = h.finalize();
+        let mut s = String::with_capacity(64);
+        for b in raw {
+            s.push_str(&format!("{b:02x}"));
+        }
+        s
+    };
+    std::fs::remove_file(mirror.join("SHA256SUMS.txt")).unwrap();
+    std::fs::write(
+        mirror.join(format!("{archive_name}.sha256")),
+        format!("{valid_digest}  {archive_name}\r\n"),
+    )
+    .unwrap();
+    let bin_fallback = dir.join("bin-fallback");
+    let fb_install = Command::new("sh")
+        .arg(&script)
+        .env_remove("HOME")
+        .env_remove("CARGO_HOME")
+        .args([
+            "--version",
+            "v0.3.0",
+            "--target",
+            target,
+            "--base-url",
+            &base_url,
+            "--bin-dir",
+            &bin_fallback.display().to_string(),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        fb_install.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&fb_install.stderr)
+    );
+    assert!(bin_fallback.join("arvin").is_file());
+
+    // Archive containing a symlink for the binary must be refused.
+    let sym_stage = dir.join("sym-stage");
+    std::fs::create_dir_all(&sym_stage).unwrap();
+    std::os::unix::fs::symlink("/bin/sh", sym_stage.join("arvin")).unwrap();
+    std::fs::write(sym_stage.join("LICENSE"), "MIT License\n").unwrap();
+    assert!(Command::new("tar")
+        .args(["-czf"])
+        .arg(&archive_path)
+        .arg("-C")
+        .arg(&sym_stage)
+        .args(["arvin", "LICENSE"])
+        .status()
+        .unwrap()
+        .success());
+    let sym_bytes = std::fs::read(&archive_path).unwrap();
+    let sym_digest = {
+        let mut h = Sha256::new();
+        h.update(&sym_bytes);
+        let raw = h.finalize();
+        let mut s = String::with_capacity(64);
+        for b in raw {
+            s.push_str(&format!("{b:02x}"));
+        }
+        s
+    };
+    std::fs::write(
+        mirror.join(format!("{archive_name}.sha256")),
+        format!("{sym_digest}  {archive_name}\n"),
+    )
+    .unwrap();
+    let sym_install = Command::new("sh")
+        .arg(&script)
+        .args([
+            "--version",
+            "v0.3.0",
+            "--target",
+            target,
+            "--base-url",
+            &base_url,
+            "--bin-dir",
+            &dir.join("bin-sym").display().to_string(),
+        ])
+        .output()
+        .unwrap();
+    assert_ne!(sym_install.status.code(), Some(0));
+    assert!(!dir.join("bin-sym").join("arvin").exists());
+}
+
+#[test]
+fn dm29_docs_workflow_and_mdbook_layout_carry_hygiene() {
+    let docs_wf = read(".github/workflows/docs.yml");
+    assert!(docs_wf.contains("permissions:\n  contents: read"));
+    assert!(docs_wf.contains("  pull_request:\n"));
+    assert!(!docs_wf.contains("write-all"));
+    let checkouts = checkout_steps_all_disable_credentials(&docs_wf);
+    assert_eq!(checkouts, 1);
+    assert!(docs_wf.contains(
+        "9ef07fd288ba58ff3b99d1c94e6d414d431c9a61fdb20348e5beb74b823d546b  mdbook.tar.gz"
+    ));
+    assert!(docs_wf.contains("mdbook build book"));
+    assert!(docs_wf.contains("path: target/mdbook"));
+
+    let write_lines: Vec<&str> = docs_wf
+        .lines()
+        .filter(|line| {
+            line.split('#')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .ends_with(": write")
+        })
+        .collect();
+    assert_eq!(
+        write_lines,
+        vec!["      pages: write", "      id-token: write"]
+    );
+    let jobs = job_sections(&docs_wf);
+    let (_, deploy) = jobs
+        .iter()
+        .find(|(n, _)| n == "deploy")
+        .expect("docs.yml deploy job");
+    assert!(deploy.contains("needs: build"));
+    assert!(deploy
+        .contains("if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"));
+
+    let book_toml = read("book/book.toml");
+    assert!(book_toml.contains("build-dir = \"../target/mdbook\""));
+    let summary = read("book/src/SUMMARY.md");
+    for line in summary.lines() {
+        if let Some((_, after)) = line.split_once("](./") {
+            if let Some((rel, _)) = after.split_once(')') {
+                assert!(
+                    root().join("book/src").join(rel).is_file(),
+                    "missing mdBook chapter book/src/{rel}"
+                );
+            }
+        }
+    }
 }
