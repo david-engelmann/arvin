@@ -55,8 +55,8 @@ The output is the same on every run.
 
 Arvin depends on none of these. The [Optional composition](#optional-composition) section shows how a host can combine them.
 
-- [ironpost](https://github.com/david-engelmann/ironpost), the portcullis tool call firewall, decides whether each proposed call may run while the stage allows tools.
-- [nightlatch](https://github.com/david-engelmann/nightlatch), the deadbolt secrets broker, can cut off every credential grant of a run when its stage reaches cut budget or kill.
+- [ironpost](https://github.com/david-engelmann/ironpost), the tool call firewall, decides whether each proposed call may run while the stage allows tools.
+- [nightlatch](https://github.com/david-engelmann/nightlatch), the secrets broker, can cut off every credential grant of a run when its stage reaches cut budget or kill.
 - [mayflybox](https://github.com/david-engelmann/mayflybox), the mayfly sandbox, runs one command in a disposable directory that a host tears down when kill latches.
 - [hookdoctor](https://github.com/david-engelmann/hookdoctor) reports which hooks in an agent harness fire, stay silent, or fire without effect.
 
@@ -304,7 +304,7 @@ $ GEMINI_API_KEY='SYNTHETIC-TEST-VALUE-key' arvin --state model.json stage model
 
 ### Optional composition
 
-Arvin is completely standalone and depends on zero sibling packages. In hosts that combine multiple tools, a supervisor can poll `arvin --state state.json stage RUN_ID` before admitting tool calls through `portcullis`, trigger `deadbolt --state vault.json cutoff --run RUN_ID` when the stage reaches `cut budget` or `kill`, and tear down an active `mayfly` sandbox when `kill` latches.
+Arvin is completely standalone and depends on zero sibling packages. In hosts that combine multiple tools, a supervisor can poll `arvin --state state.json stage RUN_ID` before admitting tool calls through `ironpost`, trigger `nightlatch --state vault.json cutoff --run RUN_ID` when the stage reaches `cut budget` or `kill`, and tear down an active `mayfly` sandbox when `kill` latches.
 
 ## Guides and examples
 

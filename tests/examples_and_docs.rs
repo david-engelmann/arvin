@@ -209,8 +209,8 @@ fn operator_guide_and_contract_amendment_satisfy_dm27() {
         "examples/decision_judge.py",
         "examples/quickstart.rs",
         "examples/supervisor_loop.py",
-        "portcullis",
-        "deadbolt",
+        "ironpost",
+        "nightlatch",
         "mayfly",
     ] {
         assert!(guide.contains(needle), "docs/GUIDE.md missing {needle:?}");
