@@ -2,6 +2,12 @@
 
 All notable changes to arvin are recorded in this file.
 
+## 0.3.0 on 2026-12-03
+
+- Isolated the internal `codepoint_scan` gate binary into an unpublished `crates/codepoint_scan` workspace member so bare `cargo install arvin` and `cargo install --path .` install only the `arvin` binary without `--bin arvin` under `DM-29`.
+- Added `arvin completions` generating shell completions for `bash`, `zsh`, `fish`, and `powershell`, `[package.metadata.binstall]` metadata, and a checksum-verifying POSIX `install.sh` paired with `SHA256SUMS.txt` release assets under `DM-29`.
+- Added the `mdBook` operator handbook under `book/` deployed via `.github/workflows/docs.yml`, `docs/README.md`, `examples/README.md`, adaptive light and dark SVGs (`hero.svg`, `architecture.svg`, `safety-stack.svg`), and `1280x640` social cards under `DM-29`.
+
 ## 0.2.1 on 2026-12-01
 
 - Version parity moved to 0.2.1 at every release seat across the Cargo manifests, the Python package, and the project metadata under `DM-26`, with the release workflow verifying the parity and the tag match before any publish leg.

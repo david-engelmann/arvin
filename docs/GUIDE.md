@@ -100,9 +100,9 @@ In Python, `arvin` ships PEP 561 `py.typed` markers and `__init__.pyi` stubs so 
 
 ## 7. Optional composition with sibling tools
 
-Arvin has zero dependency on any sibling repository, and works with any agent framework. When combined with `ironpost`, `nightlatch`, and `mayfly` in a defense-in-depth supervisor loop, each tool owns one boundary.
+Arvin has zero dependency on any sibling repository, and works with any agent framework. When combined with `ironpost`, `nightlatch`, and `mayflybox` in a defense-in-depth supervisor loop, each tool owns one boundary.
 
 1. Poll `arvin` for the run stage before each step.
 2. When the stage stands at `cut tools`, switch `ironpost` to a read-only policy.
 3. When the stage reaches `cut budget` or `kill`, run `nightlatch --state vault.json cutoff --run RUN_ID` to revoke every live capability token tied to that run.
-4. Execute approved commands inside a disposable `mayfly` sandbox and terminate the run loop immediately when `kill` latches.
+4. Execute approved commands inside a disposable `mayflybox` sandbox and terminate the run loop immediately when `kill` latches.

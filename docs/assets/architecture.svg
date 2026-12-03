@@ -1,96 +1,127 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img">
+  <style>
+    :root { --bg0: #0b101b; --bg1: #0f172a; --bg2: #0b1120; --frame-stroke: #243247; --grid-dot: #94a3b8; --panel0: #151f32; --panel1: #0f172a; --panel-stroke: #293548; --card-bg: #0f172a; --card-alt: #131c2e; --card-stroke: #334155; --card-stroke-hi: #475569; --ink-title: #f8fafc; --ink-head: #e2e8f0; --ink-body: #cbd5e1; --ink-muted: #94a3b8; --tint-red-bg: #311217; --tint-red-ink: #fca5a5; --tint-amber-bg: #2a2009; --tint-amber-ink: #fde68a; --tint-orange-bg: #2b1710; --tint-orange-ink: #fdba74; --tint-green-bg: #0c291a; --tint-green-ink: #86efac; --tint-emerald-bg: #0c2820; --tint-emerald-ink: #6ee7b7; --tint-blue-bg: #0d2538; --tint-blue-ink: #7dd3fc; --tint-purple-bg: #1e1538; --tint-purple-ink: #ddd6fe; --tint-teal-bg: #112625; --tint-teal-ink: #5eead4; }
+    @media (prefers-color-scheme: dark) { :root { --bg0: #0b101b; --bg1: #0f172a; --bg2: #0b1120; --frame-stroke: #243247; --grid-dot: #94a3b8; --panel0: #151f32; --panel1: #0f172a; --panel-stroke: #293548; --card-bg: #0f172a; --card-alt: #131c2e; --card-stroke: #334155; --card-stroke-hi: #475569; --ink-title: #f8fafc; --ink-head: #e2e8f0; --ink-body: #cbd5e1; --ink-muted: #94a3b8; --tint-red-bg: #311217; --tint-red-ink: #fca5a5; --tint-amber-bg: #2a2009; --tint-amber-ink: #fde68a; --tint-orange-bg: #2b1710; --tint-orange-ink: #fdba74; --tint-green-bg: #0c291a; --tint-green-ink: #86efac; --tint-emerald-bg: #0c2820; --tint-emerald-ink: #6ee7b7; --tint-blue-bg: #0d2538; --tint-blue-ink: #7dd3fc; --tint-purple-bg: #1e1538; --tint-purple-ink: #ddd6fe; --tint-teal-bg: #112625; --tint-teal-ink: #5eead4; } }
+    @media (prefers-color-scheme: light) { :root { --bg0: #f8fafc; --bg1: #f1f5f9; --bg2: #e2e8f0; --frame-stroke: #cbd5e1; --grid-dot: #64748b; --panel0: #ffffff; --panel1: #f8fafc; --panel-stroke: #cbd5e1; --card-bg: #ffffff; --card-alt: #f1f5f9; --card-stroke: #cbd5e1; --card-stroke-hi: #94a3b8; --ink-title: #0f172a; --ink-head: #1e293b; --ink-body: #334155; --ink-muted: #475569; --tint-red-bg: #fef2f2; --tint-red-ink: #b91c1c; --tint-amber-bg: #fffbeb; --tint-amber-ink: #b45309; --tint-orange-bg: #fff7ed; --tint-orange-ink: #c2410c; --tint-green-bg: #f0fdf4; --tint-green-ink: #15803d; --tint-emerald-bg: #ecfdf5; --tint-emerald-ink: #047857; --tint-blue-bg: #f0f9ff; --tint-blue-ink: #0369a1; --tint-purple-bg: #f5f3ff; --tint-purple-ink: #6d28d9; --tint-teal-bg: #f0fdfa; --tint-teal-ink: #0f766e; } }
+    .s-bg0 { stop-color: var(--bg0); }
+    .s-bg1 { stop-color: var(--bg1); }
+    .s-bg2 { stop-color: var(--bg2); }
+    .s-panel0 { stop-color: var(--panel0); }
+    .s-panel1 { stop-color: var(--panel1); }
+    .f-frame { stroke: var(--frame-stroke); }
+    .f-panel { stroke: var(--panel-stroke); }
+    .f-card { fill: var(--card-bg); stroke: var(--card-stroke); }
+    .f-card-hi { fill: var(--card-bg); stroke: var(--card-stroke-hi); }
+    .f-card-only { fill: var(--card-bg); }
+    .f-pill { fill: var(--card-alt); stroke: var(--card-stroke); }
+    .t-title { fill: var(--ink-title); }
+    .t-head { fill: var(--ink-head); }
+    .t-body { fill: var(--ink-body); }
+    .t-muted { fill: var(--ink-muted); }
+    .b-red { fill: var(--tint-red-bg); }
+    .t-red { fill: var(--tint-red-ink); }
+    .b-amber { fill: var(--tint-amber-bg); }
+    .t-amber { fill: var(--tint-amber-ink); }
+    .b-orange { fill: var(--tint-orange-bg); }
+    .t-orange { fill: var(--tint-orange-ink); }
+    .b-green { fill: var(--tint-green-bg); }
+    .t-green { fill: var(--tint-green-ink); }
+    .b-emerald { fill: var(--tint-emerald-bg); }
+    .t-emerald { fill: var(--tint-emerald-ink); }
+    .b-blue { fill: var(--tint-blue-bg); }
+    .t-blue { fill: var(--tint-blue-ink); }
+    .b-purple { fill: var(--tint-purple-bg); }
+    .t-purple { fill: var(--tint-purple-ink); }
+    .b-teal { fill: var(--tint-teal-bg); }
+    .t-teal { fill: var(--tint-teal-ink); }
+  </style>
   <defs>
     <linearGradient id="ar-arch-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b101b"/>
-      <stop offset="55%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#0b1120"/>
+      <stop class="s-bg0" offset="0%" stop-color="#0b101b"/>
+      <stop class="s-bg1" offset="55%" stop-color="#0f172a"/>
+      <stop class="s-bg2" offset="100%" stop-color="#0b1120"/>
     </linearGradient>
     <linearGradient id="ar-arch-accent" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#f59e0b"/>
       <stop offset="100%" stop-color="#ef4444"/>
     </linearGradient>
     <linearGradient id="ar-arch-panel" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#151f32"/>
-      <stop offset="100%" stop-color="#0f172a"/>
+      <stop class="s-panel0" offset="0%" stop-color="#151f32"/>
+      <stop class="s-panel1" offset="100%" stop-color="#0f172a"/>
     </linearGradient>
     <pattern id="ar-arch-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1" fill="#94a3b8" fill-opacity="0.10"/>
+      <circle cx="2" cy="2" r="1" fill="#94a3b8" fill-opacity="0.12"/>
     </pattern>
   </defs>
-  <rect x="4" y="4" width="1192" height="472" rx="18" fill="url(#ar-arch-bg)" stroke="#243247" stroke-width="1.5"/>
+  <rect class="f-frame" x="4" y="4" width="1192" height="472" rx="18" fill="url(#ar-arch-bg)" stroke="#243247" stroke-width="1.5"/>
   <rect x="4" y="4" width="1192" height="472" rx="18" fill="url(#ar-arch-grid)"/>
   <path d="M 22 4.75 L 1178 4.75" stroke="url(#ar-arch-accent)" stroke-width="2.5" stroke-linecap="round"/>
-  <text x="44" y="46" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="20" font-weight="700" fill="#f8fafc">Arvin Evaluation, Hysteresis, and Atomic State Architecture</text>
-  <text x="44" y="70" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" fill="#94a3b8">Every mutating call holds an exclusive lock on &lt;state&gt;.lock and publishes deadman-state/1 + log by atomic rename</text>
+  <text class="t-title" x="44" y="46" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="20" font-weight="700" fill="#f8fafc">Arvin Evaluation, Hysteresis, and Atomic State Architecture</text>
+  <text class="t-muted" x="44" y="70" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" fill="#94a3b8">Every mutating call holds an exclusive lock on &lt;state&gt;.lock and publishes deadman-state/1 + log by atomic rename</text>
 
-  <!-- Column 1: Host Inputs -->
-  <rect x="40" y="98" width="290" height="342" rx="14" fill="url(#ar-arch-panel)" stroke="#334155" stroke-width="1.2"/>
-  <text x="60" y="128" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="14" font-weight="700" fill="#f8fafc">1. Host Supervisor Calls</text>
-  <text x="60" y="148" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#94a3b8">Time is an explicit input in library/Python</text>
+  <rect class="f-panel" x="40" y="98" width="290" height="342" rx="14" fill="url(#ar-arch-panel)" stroke="#293548" stroke-width="1.2"/>
+  <text class="t-title" x="60" y="128" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="14" font-weight="700" fill="#f8fafc">1. Host Supervisor Calls</text>
+  <text class="t-muted" x="60" y="148" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#94a3b8">Time is an explicit input in library/Python</text>
 
-  <rect x="60" y="168" width="250" height="42" rx="8" fill="#0f172a" stroke="#475569"/>
-  <text x="74" y="193" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#38bdf8">register</text>
-  <text x="148" y="193" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">intervals + spend ceilings</text>
+  <rect class="f-card-hi" x="60" y="168" width="250" height="42" rx="8" fill="#0f172a" stroke="#475569"/>
+  <text class="t-blue" x="74" y="193" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#7dd3fc">register</text>
+  <text class="t-body" x="148" y="193" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">intervals + spend ceilings</text>
 
-  <rect x="60" y="220" width="250" height="42" rx="8" fill="#0f172a" stroke="#475569"/>
-  <text x="74" y="245" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#22c55e">prove</text>
-  <text x="148" y="245" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">resets missed-proof clock</text>
+  <rect class="f-card-hi" x="60" y="220" width="250" height="42" rx="8" fill="#0f172a" stroke="#475569"/>
+  <text class="t-green" x="74" y="245" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#86efac">prove</text>
+  <text class="t-body" x="148" y="245" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">resets missed-proof clock</text>
 
-  <rect x="60" y="272" width="250" height="42" rx="8" fill="#0f172a" stroke="#475569"/>
-  <text x="74" y="297" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#f59e0b">spend</text>
-  <text x="148" y="297" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">accumulates host units</text>
+  <rect class="f-card-hi" x="60" y="272" width="250" height="42" rx="8" fill="#0f172a" stroke="#475569"/>
+  <text class="t-amber" x="74" y="297" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#fde68a">spend</text>
+  <text class="t-body" x="148" y="297" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">accumulates host units</text>
 
-  <rect x="60" y="324" width="250" height="42" rx="8" fill="#0f172a" stroke="#ef4444"/>
-  <text x="74" y="349" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#f87171">pull</text>
-  <text x="148" y="349" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">latches kill immediately</text>
+  <rect class="f-card-only" x="60" y="324" width="250" height="42" rx="8" fill="#0f172a" stroke="#ef4444"/>
+  <text class="t-red" x="74" y="349" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#fca5a5">pull</text>
+  <text class="t-body" x="148" y="349" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">latches kill immediately</text>
 
-  <rect x="60" y="376" width="250" height="42" rx="8" fill="#0f172a" stroke="#64748b"/>
-  <text x="74" y="401" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#cbd5e1">runs / log</text>
-  <text x="158" y="401" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#94a3b8">shared lock, zero write</text>
+  <rect class="f-card-hi" x="60" y="376" width="250" height="42" rx="8" fill="#0f172a" stroke="#475569"/>
+  <text class="t-body" x="74" y="401" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#cbd5e1">runs / log</text>
+  <text class="t-muted" x="158" y="401" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#94a3b8">shared lock, zero write</text>
 
-  <!-- Arrow 1 -> 2 -->
   <path d="M 334 268 L 376 268" stroke="#f97316" stroke-width="2.2" stroke-linecap="round"/>
   <polygon points="382,268 372,262 372,274" fill="#f97316"/>
 
-  <!-- Column 2: Deterministic Evaluator + Model Seat -->
   <rect x="388" y="98" width="424" height="342" rx="14" fill="url(#ar-arch-panel)" stroke="#f97316" stroke-width="1.4"/>
-  <text x="410" y="128" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="14" font-weight="700" fill="#fdba74">2. Exclusive Lock Stage Evaluator</text>
-  <text x="410" y="148" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#94a3b8">&lt;state&gt;.lock (advisory lock + identity check)</text>
+  <text class="t-orange" x="410" y="128" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="14" font-weight="700" fill="#fdba74">2. Exclusive Lock Stage Evaluator</text>
+  <text class="t-muted" x="410" y="148" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#94a3b8">&lt;state&gt;.lock (advisory lock + identity check)</text>
 
-  <rect x="410" y="166" width="380" height="74" rx="10" fill="#0f172a" stroke="#334155"/>
-  <text x="426" y="190" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" font-weight="700" fill="#f8fafc">Deterministic Trigger Warrant</text>
-  <text x="426" y="210" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">hard_ceiling -&gt; kill | soft_ceiling -&gt; cut budget</text>
-  <text x="426" y="228" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">missed 1..4+ -&gt; warn..cut budget | limit -&gt; kill</text>
+  <rect class="f-card" x="410" y="166" width="380" height="74" rx="10" fill="#0f172a" stroke="#334155"/>
+  <text class="t-title" x="426" y="190" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" font-weight="700" fill="#f8fafc">Deterministic Trigger Warrant</text>
+  <text class="t-body" x="426" y="210" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">hard_ceiling -&gt; kill | soft_ceiling -&gt; cut budget</text>
+  <text class="t-body" x="426" y="228" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">missed 1..4+ -&gt; warn..cut budget | limit -&gt; kill</text>
 
-  <rect x="410" y="252" width="380" height="74" rx="10" fill="#0f172a" stroke="#334155"/>
-  <text x="426" y="276" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" font-weight="700" fill="#f8fafc">Hysteresis and Latched Kill Envelope</text>
-  <text x="426" y="296" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">Rises apply immediately and falls take 2 clean evals</text>
-  <text x="426" y="314" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#fca5a5">Once killed=true stands, stage stays kill forever</text>
+  <rect class="f-card" x="410" y="252" width="380" height="74" rx="10" fill="#0f172a" stroke="#334155"/>
+  <text class="t-title" x="426" y="276" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" font-weight="700" fill="#f8fafc">Hysteresis and Latched Kill Envelope</text>
+  <text class="t-body" x="426" y="296" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">Rises apply immediately and falls take 2 clean evals</text>
+  <text class="t-red" x="426" y="314" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#fca5a5">Once killed=true stands, stage stays kill forever</text>
 
-  <rect x="410" y="338" width="380" height="82" rx="10" fill="#1e162b" stroke="#a855f7"/>
-  <text x="426" y="362" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" font-weight="700" fill="#e9d5ff">Optional System One Seat (warn, throttle, cut tools)</text>
-  <text x="426" y="382" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">Held seat escalate &gt;= 0.60 | Fall seat de-escalate &gt;= 0.85</text>
-  <text x="426" y="400" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#c4b5fd">jev-1.14.0 | gemini | openai | perplexity | cloudflare</text>
+  <rect class="b-purple" x="410" y="338" width="380" height="82" rx="10" fill="#1e1538" stroke="#a855f7"/>
+  <text class="t-purple" x="426" y="362" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" font-weight="700" fill="#ddd6fe">Optional System One Seat (warn, throttle, cut tools)</text>
+  <text class="t-body" x="426" y="382" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">Held seat escalate &gt;= 0.60 | Fall seat de-escalate &gt;= 0.85</text>
+  <text class="t-purple" x="426" y="400" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#ddd6fe">jev-1.14.0 | gemini | openai | perplexity | cloudflare</text>
 
-  <!-- Arrow 2 -> 3 -->
   <path d="M 816 268 L 858 268" stroke="#f97316" stroke-width="2.2" stroke-linecap="round"/>
   <polygon points="864,268 854,262 854,274" fill="#f97316"/>
 
-  <!-- Column 3: State File + Host Enforcement -->
-  <rect x="870" y="98" width="290" height="342" rx="14" fill="url(#ar-arch-panel)" stroke="#334155" stroke-width="1.2"/>
-  <text x="890" y="128" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="14" font-weight="700" fill="#f8fafc">3. Atomic Publish + Enforce</text>
-  <text x="890" y="148" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#94a3b8">Arvin signals no OS process directly</text>
+  <rect class="f-panel" x="870" y="98" width="290" height="342" rx="14" fill="url(#ar-arch-panel)" stroke="#293548" stroke-width="1.2"/>
+  <text class="t-title" x="890" y="128" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="14" font-weight="700" fill="#f8fafc">3. Atomic Publish + Enforce</text>
+  <text class="t-muted" x="890" y="148" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#94a3b8">Arvin signals no OS process directly</text>
 
-  <rect x="890" y="168" width="250" height="108" rx="10" fill="#0f172a" stroke="#22c55e"/>
-  <text x="906" y="192" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#86efac">deadman-state/1 JSON</text>
-  <text x="906" y="214" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">Single fsynced temp file</text>
-  <text x="906" y="234" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">renamed over state path</text>
-  <text x="906" y="254" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#94a3b8">runs[] + gapless log[]</text>
+  <rect class="f-card-only" x="890" y="168" width="250" height="108" rx="10" fill="#0f172a" stroke="#22c55e"/>
+  <text class="t-green" x="906" y="192" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" font-weight="700" fill="#86efac">deadman-state/1 JSON</text>
+  <text class="t-body" x="906" y="214" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">Single fsynced temp file</text>
+  <text class="t-body" x="906" y="234" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12" fill="#cbd5e1">renamed over state path</text>
+  <text class="t-muted" x="906" y="254" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#94a3b8">runs[] + gapless log[]</text>
 
-  <rect x="890" y="292" width="250" height="126" rx="10" fill="#0f172a" stroke="#475569"/>
-  <text x="906" y="316" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" font-weight="700" fill="#f8fafc">Host Enforcement Hooks</text>
-  <text x="906" y="338" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">cut tools  -&gt; restrict gate</text>
-  <text x="906" y="360" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">cut budget -&gt; revoke grants</text>
-  <text x="906" y="382" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#fca5a5">kill       -&gt; stop sandbox</text>
-  <text x="906" y="404" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="11" fill="#94a3b8">Works standalone in any host</text>
+  <rect class="f-card-hi" x="890" y="292" width="250" height="126" rx="10" fill="#0f172a" stroke="#475569"/>
+  <text class="t-title" x="906" y="316" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13" font-weight="700" fill="#f8fafc">Host Enforcement Hooks</text>
+  <text class="t-body" x="906" y="338" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">cut tools  -&gt; ironpost gate</text>
+  <text class="t-body" x="906" y="360" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#cbd5e1">cut budget -&gt; nightlatch cutoff</text>
+  <text class="t-red" x="906" y="382" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11" fill="#fca5a5">kill       -&gt; stop mayflybox</text>
+  <text class="t-muted" x="906" y="404" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="11" fill="#94a3b8">Works standalone in any host</text>
 </svg>
