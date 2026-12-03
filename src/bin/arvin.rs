@@ -29,16 +29,16 @@ use arvin::{
 };
 
 const MAIN_USAGE: &str =
-    "usage: arvin [-h] [-V] --state STATE {register,prove,spend,pull,stage,log,runs} ...";
+    "usage: arvin [-h] [-V] --state STATE {register,prove,spend,pull,stage,log,runs,completions} ...";
 
 const MAIN_HELP: &str = "\
-usage: arvin [-h] [-V] --state STATE {register,prove,spend,pull,stage,log,runs} ...
+usage: arvin [-h] [-V] --state STATE {register,prove,spend,pull,stage,log,runs,completions} ...
 
 Watch agent runs and walk them down a staged cutoff as the evidence of a
 runaway grows.
 
 positional arguments:
-  {register,prove,spend,pull,stage,log,runs}
+  {register,prove,spend,pull,stage,log,runs,completions}
     register            open a run record
     prove               record a progress proof for a run
     spend               record a spend report for a run
@@ -46,12 +46,42 @@ positional arguments:
     stage               evaluate a run and report its stage
     log                 show the recorded decision log of a run
     runs                list the standing summary of every run
+    completions         print shell completion script without --state
 
 options:
   -h, --help            show this help message and exit
   -V, --version         show program's version number and exit
   --state STATE         the state file holding the runs, created by the first
                         mutation";
+
+const COMPLETIONS_USAGE: &str = "usage: arvin completions [-h] {bash,zsh,fish,powershell}";
+const COMPLETIONS_HELP: &str = "usage: arvin completions [-h] {bash,zsh,fish,powershell}\n\npositional arguments:\n  {bash,zsh,fish,powershell}\n\noptions:\n  -h, --help  show this help message and exit";
+
+fn print_raw(text: &str) {
+    let stdout = std::io::stdout();
+    let mut out = BufWriter::new(stdout.lock());
+    if out.write_all(text.as_bytes()).is_err() || out.flush().is_err() {
+        output_write_failed();
+    }
+}
+
+fn completions_script(shell: &str) -> Option<&'static str> {
+    match shell {
+        "bash" => Some(
+            "_arvin_completions() {\n    local cur prev\n    cur=\"${COMP_WORDS[COMP_CWORD]}\"\n    prev=\"${COMP_WORDS[COMP_CWORD-1]}\"\n    if [[ ${COMP_CWORD} -eq 1 ]]; then\n        COMPREPLY=( $(compgen -W \"register prove spend pull stage log runs completions -h --help -V --version --state\" -- \"${cur}\") )\n        return 0\n    fi\n    if [[ \"${prev}\" == \"completions\" ]]; then\n        COMPREPLY=( $(compgen -W \"bash zsh fish powershell\" -- \"${cur}\") )\n        return 0\n    fi\n    COMPREPLY=( $(compgen -W \"register prove spend pull stage log runs completions -h --help -V --version --state\" -- \"${cur}\") )\n}\ncomplete -F _arvin_completions arvin\n",
+        ),
+        "zsh" => Some(
+            "#compdef arvin\n_arvin() {\n    local -a subcommands\n    subcommands=('register' 'prove' 'spend' 'pull' 'stage' 'log' 'runs' 'completions')\n    if (( CURRENT == 2 )); then\n        _describe 'command' subcommands\n    elif [[ ${words[2]} == completions ]]; then\n        compadd bash zsh fish powershell\n    else\n        _files\n    fi\n}\ncompdef _arvin arvin\n",
+        ),
+        "fish" => Some(
+            "complete -c arvin -n '__fish_use_subcommand' -a 'register'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'prove'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'spend'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'pull'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'stage'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'log'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'runs'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'completions'\ncomplete -c arvin -n '__fish_seen_subcommand_from completions' -a 'bash zsh fish powershell'\n",
+        ),
+        "powershell" => Some(
+            "Register-ArgumentCompleter -Native -CommandName arvin -ScriptBlock {\n    param($wordToComplete, $commandAst, $cursorPosition)\n    $items = @('register', 'prove', 'spend', 'pull', 'stage', 'log', 'runs', 'completions', '-h', '--help', '-V', '--version', '--state', 'bash', 'zsh', 'fish', 'powershell')\n    $items | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n        [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)\n    }\n}\n",
+        ),
+        _ => None,
+    }
+}
 
 const COMMANDS: [&str; 7] = ["register", "prove", "spend", "pull", "stage", "log", "runs"];
 
@@ -404,14 +434,13 @@ fn python_int(text: &str) -> Option<Value> {
             }
             previous_underscore = true;
             previous_digit = false;
-        } else if let Some(value) = py_digit_value(ch) {
+        } else {
+            let value = py_digit_value(ch)?;
             digits.push(char::from_digit(value, 10).unwrap());
             digit_count += 1;
             previous_digit = true;
             previous_underscore = false;
             seen_digit = true;
-        } else {
-            return None;
         }
     }
     if previous_underscore || !seen_digit {
@@ -863,6 +892,66 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
             &required_arguments_message(&missing),
         ));
     };
+    if command == "completions" {
+        if state_path.is_some() {
+            return Ok(parser_fail(
+                COMPLETIONS_USAGE,
+                "arvin completions",
+                "unrecognized arguments: --state",
+            ));
+        }
+        if !extras.is_empty() {
+            return Ok(parser_fail(
+                COMPLETIONS_USAGE,
+                "arvin completions",
+                &format!("unrecognized arguments: {}", extras.join(" ")),
+            ));
+        }
+        for tok in &rest {
+            if tok == "--" {
+                break;
+            }
+            if tok == "-h" || tok == "--help" {
+                print_line(COMPLETIONS_HELP);
+                return Ok(ExitCode::from(0));
+            }
+            if let Some(val) = tok.strip_prefix("--help=") {
+                return Ok(parser_fail(
+                    COMPLETIONS_USAGE,
+                    "arvin completions",
+                    &ignored_help_value_message(val),
+                ));
+            }
+        }
+        if rest.is_empty() {
+            return Ok(parser_fail(
+                COMPLETIONS_USAGE,
+                "arvin completions",
+                "the following arguments are required: shell",
+            ));
+        }
+        if rest.len() > 1 {
+            return Ok(parser_fail(
+                COMPLETIONS_USAGE,
+                "arvin completions",
+                &format!("unrecognized arguments: {}", rest[1..].join(" ")),
+            ));
+        }
+        return match completions_script(&rest[0]) {
+            Some(script) => {
+                print_raw(script);
+                Ok(ExitCode::from(0))
+            }
+            None => Ok(parser_fail(
+                COMPLETIONS_USAGE,
+                "arvin completions",
+                &format!(
+                    "argument shell: invalid choice: {} (choose from 'bash', 'zsh', 'fish', 'powershell')",
+                    py_repr_str(&rest[0])
+                ),
+            )),
+        };
+    }
     if !COMMANDS.contains(&command.as_str()) {
         return Ok(parser_fail(
             MAIN_USAGE,

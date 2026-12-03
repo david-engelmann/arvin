@@ -1,11 +1,11 @@
 [workspace]
-members = [".", "bindings"]
-default-members = [".", "bindings"]
+members = [".", "bindings", "crates/codepoint_scan"]
+default-members = [".", "bindings", "crates/codepoint_scan"]
 resolver = "2"
 
 [package]
 name = "arvin"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.91"
 default-run = "arvin"
@@ -13,11 +13,19 @@ description = "A staged cutoff for agent runs, where a run keeps its tools, budg
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/david-engelmann/arvin"
-homepage = "https://github.com/david-engelmann/arvin"
+homepage = "https://david-engelmann.github.io/arvin/"
 documentation = "https://docs.rs/arvin"
 keywords = ["agent", "safety", "kill-switch", "budget", "escalation"]
 categories = ["command-line-utilities", "development-tools"]
-exclude = [".github/**", "bindings/**", "python/**", "pyproject.toml", "tests/fixtures/**"]
+exclude = [".github/**", "bindings/**", "book/**", "crates/**", "docs/assets/*-dark.svg", "docs/assets/*-light.svg", "docs/assets/social-card.*", "install.sh", "python/**", "pyproject.toml", "tests/fixtures/**"]
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-v{ version }-{ target }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [lib]
 name = "arvin"
@@ -26,10 +34,6 @@ path = "src/lib.rs"
 [[bin]]
 name = "arvin"
 path = "src/bin/arvin.rs"
-
-[[bin]]
-name = "codepoint_scan"
-path = "src/bin/codepoint_scan.rs"
 
 [dependencies]
 fs2 = "0.4"
