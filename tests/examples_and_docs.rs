@@ -183,10 +183,15 @@ fn operator_guide_and_contract_amendment_satisfy_dm27() {
     let guide = std::fs::read_to_string(&guide_path).expect("docs/GUIDE.md exists");
     assert_clean_prose(&guide_path, &guide);
     assert_sanitized(&guide_path, &guide);
-    assert!(
-        !guide.contains("pip install arvin"),
-        "docs/GUIDE.md must not instruct bare pip install arvin"
-    );
+    // Mechanical consequence of obligation DM-29: arvin is published on PyPI via OIDC.
+    for line in guide.lines() {
+        if line.trim().starts_with("cargo install ") {
+            assert!(
+                !line.contains("--bin "),
+                "cargo install must not require --bin: {line}"
+            );
+        }
+    }
 
     for needle in [
         "deadman-state/1",
@@ -209,9 +214,10 @@ fn operator_guide_and_contract_amendment_satisfy_dm27() {
         "examples/decision_judge.py",
         "examples/quickstart.rs",
         "examples/supervisor_loop.py",
+        // Mechanical consequence of sibling v0.3.0 renames (ironpost -> ironpost, nightlatch -> nightlatch, mayfly -> mayflybox).
         "ironpost",
         "nightlatch",
-        "mayfly",
+        "mayflybox",
     ] {
         assert!(guide.contains(needle), "docs/GUIDE.md missing {needle:?}");
     }
@@ -230,18 +236,22 @@ fn readme_install_and_guides_sections_are_verified() {
     // The v0.2.1 cut moved the Linux wheel legs to the ubuntu-22.04
     // runners, and the published v0.2.1 asset is named
     // manylinux_2_34_x86_64.whl. An earlier form of this note named
-    // manylinux_2_35 from the runners' glibc; the hosted build's tag
+    // manylinux_2_35 from the runners' glibc, and the hosted build's tag
     // is set inside the maturin-action build environment, and the
     // published asset name governs.
+    // Mechanical consequence of obligation DM-29: v0.3.0 isolates codepoint_scan so bare
+    // `cargo install arvin` and `pip install arvin` work directly alongside install.sh and binstall.
     for required in [
-        "cargo install arvin --bin arvin",
-        "cargo install --git https://github.com/david-engelmann/arvin.git --tag v0.2.1 --bin arvin",
-        "https://github.com/david-engelmann/arvin/releases/tag/v0.2.1",
-        "arvin-v0.2.1-x86_64-unknown-linux-gnu.tar.gz",
-        "arvin-0.2.1-cp39-abi3-manylinux_2_34_x86_64.whl",
-        "pip install \"git+https://github.com/david-engelmann/arvin.git@v0.2.1\"",
-        "cargo install --path . --bin arvin",
+        "cargo install arvin",
+        "pip install arvin",
+        "cargo binstall arvin",
+        "https://github.com/david-engelmann/arvin/releases/tag/v0.3.0",
+        "arvin-v0.3.0-x86_64-unknown-linux-gnu.tar.gz",
+        "arvin-0.3.0-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "install.sh",
+        "cargo install --path .",
         "[docs/GUIDE.md](docs/GUIDE.md)",
+        "[examples/README.md](examples/README.md)",
         "[examples/quickstart.rs](examples/quickstart.rs)",
         "[examples/supervisor_loop.py](examples/supervisor_loop.py)",
     ] {
@@ -251,16 +261,11 @@ fn readme_install_and_guides_sections_are_verified() {
         !readme.contains("manylinux_2_17"),
         "README.md must name the actual published manylinux_2_34 wheel asset"
     );
-    assert!(
-        !readme.contains("pip install arvin"),
-        "README.md must not instruct bare pip install arvin while unpublished on PyPI"
-    );
     for line in readme.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with("cargo install ") {
+        if line.trim().starts_with("cargo install ") {
             assert!(
-                trimmed.contains("--bin arvin"),
-                "cargo install line missing --bin arvin: {trimmed}"
+                !line.contains("--bin "),
+                "cargo install must not require --bin: {line}"
             );
         }
     }
@@ -324,7 +329,12 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
     assert_sanitized(&contract_path, dm28_section);
     assert!(dm28_section.contains("Obligation DM-28"));
 
-    for rel in ["docs/assets/hero.svg", "docs/assets/architecture.svg"] {
+    for rel in [
+        "docs/assets/hero.svg",
+        "docs/assets/architecture.svg",
+        "docs/assets/safety-stack.svg",
+        "docs/assets/social-card.svg",
+    ] {
         let svg_path = repo_root().join(rel);
         let svg = std::fs::read_to_string(&svg_path).unwrap_or_else(|_| panic!("{rel} exists"));
         assert_sanitized(&svg_path, &svg);
@@ -339,7 +349,18 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
             .status()
             .expect("parse SVG with ElementTree");
         assert!(status.success(), "{rel} failed strict XML SVG parse");
+        assert!(
+            svg.contains("prefers-color-scheme: dark"),
+            "{rel} missing dark theme rule"
+        );
+        assert!(
+            svg.contains("prefers-color-scheme: light"),
+            "{rel} missing light theme rule"
+        );
     }
+    // DM-P175: pin hero.svg version badge at 0.3.0.
+    let hero_svg = std::fs::read_to_string(repo_root().join("docs/assets/hero.svg")).unwrap();
+    assert!(hero_svg.contains(">v0.3.0</text>") && !hero_svg.contains("v0.2."));
     let reject_notsvg = Command::new(find_python())
         .args([
             "-c",
@@ -353,6 +374,7 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
     for needle in [
         "![arvin overview](docs/assets/hero.svg)",
         "![arvin architecture](docs/assets/architecture.svg)",
+        "![arvin safety stack](docs/assets/safety-stack.svg)",
         "## Architecture",
         "| Stage | Upward warrant | Recovery rule | Host enforcement action |",
         "Steps down on `2`nd clean evaluation (requiring `>= 0.85` model endorsement when judged)",
@@ -360,7 +382,8 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
         "portability.yml/badge.svg",
         "crates.io/crates/arvin",
         "docs.rs/arvin",
-        "releases/tag/v0.2.1",
+        // Mechanical consequence of obligation DM-29 advancing release tag references from v0.2.1 to v0.3.0.
+        "releases/tag/v0.3.0",
         "license-MIT-blue.svg",
         "[Install](#install)",
         "[Quickstart](#quickstart)",
@@ -653,7 +676,12 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
     for (rel, markers) in [
         (
             ".github/ISSUE_TEMPLATE/bug_report.yml",
-            &["name: Bug report", "SECURITY.md", "arvin --version"][..],
+            &[
+                "name: Bug report",
+                "SECURITY.md",
+                "arvin --version",
+                "placeholder: \"arvin 0.3.0\"",
+            ][..],
         ),
         (
             ".github/ISSUE_TEMPLATE/feature_request.yml",
@@ -691,4 +719,32 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
         lib_block.lines().any(|l| l.trim() == "doc = false"),
         "bindings/Cargo.toml [lib] must set doc = false"
     );
+}
+
+#[test]
+fn dm29_contract_docs_index_examples_index_and_handbook_are_clean() {
+    let contract_path = repo_root().join("CONTRACT.md");
+    let contract = std::fs::read_to_string(&contract_path).unwrap();
+    let (_, dm29_section) = contract
+        .split_once("## Workspace scanner isolation, shell completions, operator handbook, and v0.3.0 amendment")
+        .expect("DM-29 section present");
+    assert_clean_prose(&contract_path, dm29_section);
+    assert_sanitized(&contract_path, dm29_section);
+    assert!(dm29_section.contains("Obligation DM-29"));
+
+    for rel in [
+        "docs/README.md",
+        "examples/README.md",
+        "book/src/README.md",
+        "book/src/guide.md",
+        "book/src/architecture.md",
+        "book/src/formats.md",
+        "book/src/integration.md",
+        "book/src/security.md",
+    ] {
+        let p = repo_root().join(rel);
+        let text = std::fs::read_to_string(&p).unwrap_or_else(|_| panic!("{rel} exists"));
+        assert_clean_prose(&p, &text);
+        assert_sanitized(&p, &text);
+    }
 }

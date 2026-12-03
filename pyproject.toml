@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "arvin"
-version = "0.2.1"
+version = "0.3.0"
 description = "A staged cutoff for agent runs, where a run keeps its tools, budget, and sandbox only while it keeps proving progress. Three triggers move the stage, an operator pull, a budget ceiling, and missed proofs."
 readme = "README.md"
 license = { text = "MIT" }
@@ -18,7 +18,7 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/david-engelmann/arvin"
+Homepage = "https://david-engelmann.github.io/arvin/"
 Repository = "https://github.com/david-engelmann/arvin"
 Changelog = "https://github.com/david-engelmann/arvin/blob/main/CHANGELOG.md"
 Issues = "https://github.com/david-engelmann/arvin/issues"
@@ -28,4 +28,4 @@ manifest-path = "bindings/Cargo.toml"
 module-name = "arvin._arvin"
 python-source = "python"
 features = ["extension-module"]
-exclude = ["tests/fixtures/**", ".github/**"]
+exclude = ["tests/fixtures/**", ".github/**", "book/**", "crates/**", "docs/assets/*-dark.svg", "docs/assets/*-light.svg", "docs/assets/social-card.*", "install.sh"]

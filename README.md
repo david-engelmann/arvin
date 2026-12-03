@@ -6,7 +6,7 @@ A staged cutoff for agent runs, where a run keeps its tools, budget, and sandbox
 
 Arvin is a staged cutoff carried by a Rust library with a command line and a thin Python binding. A host registers a run against one state file, posts progress proofs and spend reports while the run works, and polls the stage of the run. Arvin walks the stage down its ladder as the triggers trip, and every evaluation and decision stands in the decision log of the run in the same file. Arvin signals no process itself. The host reads the stage and enforces it against its own processes.
 
-[![CI](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml) [![Portability](https://github.com/david-engelmann/arvin/actions/workflows/portability.yml/badge.svg)](https://github.com/david-engelmann/arvin/actions/workflows/portability.yml) [![Crates.io](https://img.shields.io/crates/v/arvin.svg)](https://crates.io/crates/arvin) [![Docs.rs](https://docs.rs/arvin/badge.svg)](https://docs.rs/arvin) [![Release v0.2.1](https://img.shields.io/github/v/release/david-engelmann/arvin)](https://github.com/david-engelmann/arvin/releases/tag/v0.2.1) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml) [![Portability](https://github.com/david-engelmann/arvin/actions/workflows/portability.yml/badge.svg)](https://github.com/david-engelmann/arvin/actions/workflows/portability.yml) [![Crates.io](https://img.shields.io/crates/v/arvin.svg)](https://crates.io/crates/arvin) [![PyPI](https://img.shields.io/pypi/v/arvin.svg)](https://pypi.org/project/arvin/) [![Docs.rs](https://docs.rs/arvin/badge.svg)](https://docs.rs/arvin) [![Handbook](https://img.shields.io/badge/handbook-mdBook-f97316.svg)](https://david-engelmann.github.io/arvin/) [![Release v0.3.0](https://img.shields.io/github/v/release/david-engelmann/arvin)](https://github.com/david-engelmann/arvin/releases/tag/v0.3.0) [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [Install](#install) | [Quickstart](#quickstart) | [Architecture](#architecture) | [Usage](#usage) | [Guides and examples](#guides-and-examples) | [Operator Guide](docs/GUIDE.md) | [Contributing](CONTRIBUTING.md) | [Contract](CONTRACT.md)
 
@@ -55,37 +55,39 @@ The output is the same on every run.
 
 Arvin depends on none of these. The [Optional composition](#optional-composition) section shows how a host can combine them.
 
-- [ironpost](https://github.com/david-engelmann/ironpost), the tool call firewall, decides whether each proposed call may run while the stage allows tools.
-- [nightlatch](https://github.com/david-engelmann/nightlatch), the secrets broker, can cut off every credential grant of a run when its stage reaches cut budget or kill.
+- [ironpost](https://github.com/david-engelmann/ironpost), the ironpost tool call firewall, decides whether each proposed call may run while the stage allows tools.
+- [nightlatch](https://github.com/david-engelmann/nightlatch), the nightlatch secrets broker, can cut off every credential grant of a run when its stage reaches cut budget or kill.
 - [mayflybox](https://github.com/david-engelmann/mayflybox), the mayfly sandbox, runs one command in a disposable directory that a host tears down when kill latches.
 - [hookdoctor](https://github.com/david-engelmann/hookdoctor) reports which hooks in an agent harness fire, stay silent, or fire without effect.
 
 ## Docs
 
-- [docs/GUIDE.md](docs/GUIDE.md), the operator and integration guide.
+- [Operator Handbook](https://david-engelmann.github.io/arvin/) ([docs/README.md](docs/README.md) and [docs/GUIDE.md](docs/GUIDE.md)), the operator and integration guide.
 - [CONTRACT.md](CONTRACT.md), the obligations the staged cutoff and the model seat meet.
 - [ROADMAP.md](ROADMAP.md), the decision model doctrine the seat implements.
-- [examples/](examples), the Rust quickstart, the Python supervisor loop, the escalation recording, and the HTTPS judge adapter.
+- [examples/README.md](examples/README.md), the Rust quickstart, the Python supervisor loop, the escalation recording, and the HTTPS judge adapter.
 - [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md).
 
 ## Install
 
-Install the `arvin` CLI from Crates.io or from the `v0.2.1` git tag with Cargo, unpack a prebuilt Linux, macOS, or Windows binary archive or install a prebuilt `cp39-abi3` wheel from [the v0.2.1 GitHub Release](https://github.com/david-engelmann/arvin/releases/tag/v0.2.1) (selecting the archive or wheel matching your platform, shown below for Linux `x86_64`), or install the Python binding from the `v0.2.1` git tag with `pip`. Because the crate also ships a `codepoint_scan` helper binary, pass `--bin arvin` when installing with Cargo.
+Install the `arvin` CLI from Crates.io (or with `cargo-binstall` or the checksum-verifying `install.sh` script), install the Python binding from PyPI with `pip`, or download a prebuilt archive or `cp39-abi3` wheel from [the v0.3.0 GitHub Release](https://github.com/david-engelmann/arvin/releases/tag/v0.3.0) (shown below for Linux `x86_64` alongside `SHA256SUMS.txt`).
 
 ```
-cargo install arvin --bin arvin
-cargo install --git https://github.com/david-engelmann/arvin.git --tag v0.2.1 --bin arvin
-curl -fsSL https://github.com/david-engelmann/arvin/releases/download/v0.2.1/arvin-v0.2.1-x86_64-unknown-linux-gnu.tar.gz | tar -xzf -
-pip install https://github.com/david-engelmann/arvin/releases/download/v0.2.1/arvin-0.2.1-cp39-abi3-manylinux_2_34_x86_64.whl
-pip install "git+https://github.com/david-engelmann/arvin.git@v0.2.1"
+cargo install arvin
+pip install arvin
+cargo binstall arvin
+curl -fsSL https://raw.githubusercontent.com/david-engelmann/arvin/v0.3.0/install.sh | sh
+curl -fsSL https://github.com/david-engelmann/arvin/releases/download/v0.3.0/arvin-v0.3.0-x86_64-unknown-linux-gnu.tar.gz | tar -xzf -
+pip install https://github.com/david-engelmann/arvin/releases/download/v0.3.0/arvin-0.3.0-cp39-abi3-manylinux_2_34_x86_64.whl
 ```
 
-From a local checkout, install the binary with Cargo.
+From a local checkout, install the binary and generate shell completions (`bash`, `zsh`, `fish`, or `powershell`).
 
 ```
 git clone https://github.com/david-engelmann/arvin.git
 cd arvin
-cargo install --path . --bin arvin
+cargo install --path .
+arvin completions zsh > ~/.zfunc/_arvin
 ```
 
 ## Quickstart
@@ -304,11 +306,13 @@ $ GEMINI_API_KEY='SYNTHETIC-TEST-VALUE-key' arvin --state model.json stage model
 
 ### Optional composition
 
-Arvin is completely standalone and depends on zero sibling packages. In hosts that combine multiple tools, a supervisor can poll `arvin --state state.json stage RUN_ID` before admitting tool calls through `ironpost`, trigger `nightlatch --state vault.json cutoff --run RUN_ID` when the stage reaches `cut budget` or `kill`, and tear down an active `mayfly` sandbox when `kill` latches.
+![arvin safety stack](docs/assets/safety-stack.svg)
+
+Arvin is completely standalone and depends on zero sibling packages. In hosts that combine multiple tools, a supervisor can poll `arvin --state state.json stage RUN_ID` before admitting tool calls through `ironpost`, trigger `nightlatch --state vault.json cutoff --run RUN_ID` when the stage reaches `cut budget` or `kill`, and tear down an active `mayflybox` sandbox when `kill` latches.
 
 ## Guides and examples
 
-Read [docs/GUIDE.md](docs/GUIDE.md) for the full operator and integration guide covering proof interval and spend ceiling tuning, hysteresis, latched kill, read-only `runs` inspection, and System One provider setup, and see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for contributor gates and vulnerability reporting. From a local checkout, run the self-contained Rust and Python quickstarters in [examples/quickstart.rs](examples/quickstart.rs) and [examples/supervisor_loop.py](examples/supervisor_loop.py), or inspect the HTTPS judge adapter in [examples/decision_judge.py](examples/decision_judge.py).
+Read [docs/GUIDE.md](docs/GUIDE.md) for the full operator and integration guide covering proof interval and spend ceiling tuning, hysteresis, latched kill, read-only `runs` inspection, and System One provider setup, and see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) for contributor gates and vulnerability reporting. From a local checkout, browse [examples/README.md](examples/README.md), run the self-contained Rust and Python quickstarters in [examples/quickstart.rs](examples/quickstart.rs) and [examples/supervisor_loop.py](examples/supervisor_loop.py), or inspect the HTTPS judge adapter in [examples/decision_judge.py](examples/decision_judge.py).
 
 ```
 cargo build --bin arvin
@@ -324,9 +328,7 @@ The model seat stands landed in the library on the terms above and stands carrie
 
 What is not built. Arvin has no daemon and no watcher, so a stage moves only when a host calls an evaluation. It has no network service, and its state is one file on one machine for callers sharing the filesystem.
 
-Closed perfection rounds are 100 of 100. A round counts only when a full cycle of work and audit and review and red team and approval has closed, and seeding and setup are not rounds.
-
-The contract lives in CONTRACT.md, where obligations DM-1 to DM-28 state the stage semantics, the limits, the behaviour of the model seat and its records and provider codecs, the run summary listing and version flag, the v0.2.1 release packaging rules, the operator guide and the runnable quickstarters and the verified install paths, and the visual assets and contributor documentation and issue templates, and ROADMAP.md records the decision model doctrine the seat implements.
+The contract lives in CONTRACT.md, where obligations DM-1 to DM-29 state the stage semantics, the limits, the behaviour of the model seat and its records and provider codecs, the run summary listing and version flag, the release packaging rules, the operator guide and runnable quickstarters and verified install paths, the visual assets and contributor documentation and issue templates, and the v0.3.0 workspace scanner isolation, shell completions, checksum installer, and mdBook operator handbook, and ROADMAP.md records the decision model doctrine the seat implements.
 
 The remote seed was verified on 2026-11-02 against the staged seed and its commit is aa48f0fe5d57b8bc0e01db2c687ed128e1e0f2d4, a parentless commit holding exactly README.md and LICENSE and .gitignore.
 

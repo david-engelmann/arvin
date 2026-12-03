@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to build and publish, for example v0.2.1"
+        description: "Existing release tag to build and publish, for example v0.3.0"
         required: false
         type: string
 
@@ -48,12 +48,14 @@ jobs:
           import os, pathlib, re, tomllib
           cargo = tomllib.loads(pathlib.Path("Cargo.toml").read_text(encoding="utf-8"))
           bind_cargo = tomllib.loads(pathlib.Path("bindings/Cargo.toml").read_text(encoding="utf-8"))
+          scan_cargo = tomllib.loads(pathlib.Path("crates/codepoint_scan/Cargo.toml").read_text(encoding="utf-8"))
           pyproject = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
           init_py = pathlib.Path("python/arvin/__init__.py").read_text(encoding="utf-8")
           m = re.search(r'^__version__\s*=\s*"([^"]+)"', init_py, re.M)
           assert m is not None, "missing __version__ in python/arvin/__init__.py"
           ver = cargo["package"]["version"]
           assert bind_cargo["package"]["version"] == ver, "bindings/Cargo.toml version mismatch"
+          assert scan_cargo["package"]["version"] == ver, "crates/codepoint_scan/Cargo.toml version mismatch"
           assert pyproject["project"]["version"] == ver, "pyproject.toml version mismatch"
           assert m.group(1) == ver, "__init__.py __version__ mismatch"
           expected = f"v{ver}"
@@ -90,7 +92,7 @@ jobs:
       - name: Run the local gate
         run: cargo test
       - name: Run the codepoint scan
-        run: cargo run --bin codepoint_scan
+        run: cargo run -p codepoint_scan
       - name: Check the formatting
         run: cargo fmt --check
       - name: Run the linter
@@ -180,7 +182,7 @@ jobs:
                   tf.add("LICENSE", arcname="LICENSE")
                   tf.add("README.md", arcname="README.md")
           digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
-          (out_dir / f"{archive_path.name}.sha256").write_text(f"{digest}  {archive_path.name}\n", encoding="utf-8")
+          (out_dir / f"{archive_path.name}.sha256").write_text(f"{digest}  {archive_path.name}\n", encoding="utf-8", newline="\n")
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -352,6 +354,11 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
+      - name: Assemble SHA256SUMS.txt
+        shell: bash
+        run: |
+          cat release-assets/*.sha256 | tr -d '\r' | sort -k2 > release-assets/SHA256SUMS.txt
+          test -s release-assets/SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
