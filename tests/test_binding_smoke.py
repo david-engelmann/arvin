@@ -1588,8 +1588,8 @@ def test_dm26_version_and_pep561_type_stubs(tmp_path):
     import sys
     import zipfile
 
-    # Mechanical consequence of obligation DM-29 advancing package version parity to 0.3.0.
-    assert arvin.__version__ == "0.3.0"
+    # Mechanical consequence of obligation DM-33 advancing package version parity to 0.4.0.
+    assert arvin.__version__ == "0.4.0"
     assert "__version__" in arvin.__all__
     pkg_dir = Path(arvin.__file__).resolve().parent
     assert (pkg_dir / "py.typed").is_file()
@@ -1615,7 +1615,7 @@ def test_dm26_version_and_pep561_type_stubs(tmp_path):
         cwd=str(repo_root),
         check=True,
     )
-    wheels = list(wheel_dir.glob("arvin-0.3.0-*.whl"))
+    wheels = list(wheel_dir.glob("arvin-0.4.0-*.whl"))
     assert len(wheels) == 1, wheels
     with zipfile.ZipFile(wheels[0]) as zf:
         names = set(zf.namelist())
@@ -1664,6 +1664,8 @@ def test_dm26_version_and_pep561_type_stubs(tmp_path):
         ),
         "log": (["state", "run"], "list[dict[str, Any]]"),
         "runs": (["state"], "list[dict[str, Any]]"),
+        "validate_state": (["state"], "dict[str, Any]"),
+        "explain_state": (["state", "run", "now"], "dict[str, Any]"),
         "detect_provider": (["model"], "str"),
         "format_provider_request": (["payload", "provider"], "str"),
         "normalize_provider_reply": (["raw_reply", "provider", "model"], "str"),
@@ -1677,4 +1679,57 @@ def test_dm26_version_and_pep561_type_stubs(tmp_path):
         if isinstance(node, ast.FunctionDef)
     }
     assert stub_funcs == expected_stub_sigs
+
+
+def test_dm31_validate_and_explain_state_readonly_python(tmp_path):
+    state = tmp_path / "state.json"
+    missing = tmp_path / "missing.json"
+    missing_lock = tmp_path / "missing.json.lock"
+
+    with pytest.raises(arvin.NotFoundError):
+        arvin.validate_state(missing)
+    assert not missing_lock.exists(), "validate_state must never create .lock on missing path"
+
+    with pytest.raises(arvin.NotFoundError):
+        arvin.explain_state(missing, "run-a", T0)
+    assert not missing_lock.exists(), "explain_state must never create .lock on missing path"
+
+    arvin.register(
+        state,
+        "run-a",
+        T0,
+        proof_interval=60,
+        missed_limit=5,
+        soft_ceiling=100,
+        hard_ceiling=200,
+    )
+    report = arvin.validate_state(state)
+    assert report["valid"] is True
+    assert report["format"] == "deadman-state/1"
+    assert report["run_count"] == 1
+    assert report["runs"][0]["id"] == "run-a"
+    assert report["runs"][0]["stage"] == "none"
+
+    explained = arvin.explain_state(state, "run-a", "2031-05-04T12:02:30+00:00")
+    assert explained["run"] == "run-a"
+    assert explained["recorded_stage"] == "none"
+    assert explained["warranted_stage"] == "throttle"
+    assert explained["projected_stage"] == "throttle"
+    assert explained["projected_action"] == "rise"
+    assert explained["reasons"] == ["missed proofs"]
+    assert explained["missed_proofs"] == 2
+    assert explained["stale"] is False
+
+    # Symlinked state path must be refused read-only without reading target.
+    if hasattr(os, "symlink"):
+        link_path = tmp_path / "sym.json"
+        try:
+            link_path.symlink_to(state)
+        except OSError:
+            pass
+        else:
+            with pytest.raises(arvin.RefusalError):
+                arvin.validate_state(link_path)
+            with pytest.raises(arvin.RefusalError):
+                arvin.explain_state(link_path, "run-a", T0)
 
