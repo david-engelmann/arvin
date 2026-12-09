@@ -1,0 +1,3 @@
+# Build and binding test dependencies used in CI (arvin has zero runtime Python dependencies).
+maturin==1.16.0
+pytest==9.2.0

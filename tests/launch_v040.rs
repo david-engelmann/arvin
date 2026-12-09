@@ -73,7 +73,7 @@ fn dm30_supply_chain_and_workflows_are_pinned_and_complete() {
         let wf = read(rel);
         for line in wf.lines() {
             if let Some((_, after)) = line.split_once("uses:") {
-                let uses_ref = after.trim().split_whitespace().next().unwrap_or("");
+                let uses_ref = after.split_whitespace().next().unwrap_or("");
                 if uses_ref.starts_with("./") {
                     continue;
                 }
