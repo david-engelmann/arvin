@@ -1,17 +1,22 @@
 # Security Model and Verification
 
-## Release archive verification
+## Release archive verification and SLSA provenance
 
-Every GitHub Release publishes `SHA256SUMS.txt` alongside per-archive `.sha256` digests. The bundled POSIX `install.sh` script verifies the archive `SHA-256` digest automatically before unpacking, and refuses installation on any mismatch.
+Every GitHub Release publishes `SHA256SUMS.txt`, per-archive `.sha256` files, and GitHub build provenance attestations (`actions/attest-build-provenance`). Both `install.sh` (POSIX) and `install.ps1` (Windows) verify archive `SHA-256` digests before unpacking and atomically replacing binaries.
 
 ```sh
-curl -fsSLO https://github.com/david-engelmann/arvin/releases/download/v0.3.0/arvin-v0.3.0-x86_64-unknown-linux-gnu.tar.gz
-curl -fsSLO https://github.com/david-engelmann/arvin/releases/download/v0.3.0/SHA256SUMS.txt
+curl -fsSLO https://github.com/david-engelmann/arvin/releases/download/v0.4.0/arvin-v0.4.0-x86_64-unknown-linux-gnu.tar.gz
+curl -fsSLO https://github.com/david-engelmann/arvin/releases/download/v0.4.0/SHA256SUMS.txt
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 
-## Threat boundaries
+## Read-only and hook hardening
 
-- Arvin executes zero external commands unless the caller explicitly passes `--judge PROG`, which spawns `PROG` directly via `Command` without invoking a shell.
-- Arvin signals zero operating-system processes directly so host supervisors retain explicit control over process groups, containers, and sandboxes.
-- Report suspected security vulnerabilities privately via [GitHub Security Advisories](https://github.com/david-engelmann/arvin/security/advisories/new).
+- Read-only `validate`, `explain`, and `arvin mcp` verify `symlink_metadata` plus open descriptor `fstat` (`is_file()`), refusing symbolic links and creating zero `.lock` files on missing paths.
+- `examples/hooks/claude-pre-tool-use.py` fails closed at exit `2` on malformed JSON and inspects chained shell segments independently to block forged `arvin prove` calls and direct state edits.
+
+## Threat boundaries and disclosure
+
+- Arvin executes zero external commands unless `--judge PROG` is explicitly supplied, in which case `PROG` spawns directly via `Command` with zero shell interpolation.
+- Arvin signals no OS processes directly so supervisors retain explicit control over process groups, containers, and sandboxes.
+- Report security issues privately via [GitHub Security Advisories](https://github.com/david-engelmann/arvin/security/advisories/new).

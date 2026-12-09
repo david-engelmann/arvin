@@ -11,9 +11,17 @@ arvin completions fish > ~/.config/fish/completions/arvin.fish
 arvin completions powershell > arvin.ps1
 ```
 
+## Browser WebAssembly Playground
+
+Inspect `deadman-state/1` documents, step deterministic evaluations, and inspect System One wire requests locally inside the zero-server [WebAssembly Playground](https://david-engelmann.github.io/arvin/playground/).
+
 ## Composing `arvin` with `ironpost`, `nightlatch`, and `mayflybox`
 
-Arvin carries zero dependencies on sibling tools and works in any agent loop. When paired with the sibling safety tools, a supervisor wires each stage to concrete enforcement.
+Arvin carries zero dependencies on sibling tools and signals no OS process directly. Hosts wire evaluated stages to enforcement actions across sibling layers.
+
+- `ironpost` gates proposed tool calls before execution.
+- `nightlatch` holds encrypted credentials and revokes active tokens when `arvin` reaches `cut budget` or `kill`.
+- `mayflybox` runs tasks inside disposable sandboxes torn down cleanly on cutoff.
 
 ```python
 import subprocess
