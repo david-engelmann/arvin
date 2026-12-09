@@ -67,6 +67,14 @@ def log(
 def runs(
     state: str | PathLike[str],
 ) -> list[dict[str, Any]]: ...
+def validate_state(
+    state: str | PathLike[str],
+) -> dict[str, Any]: ...
+def explain_state(
+    state: str | PathLike[str],
+    run: str,
+    now: str,
+) -> dict[str, Any]: ...
 def detect_provider(model: str) -> str: ...
 def format_provider_request(
     payload: str | dict[str, Any],

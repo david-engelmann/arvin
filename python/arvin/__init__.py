@@ -55,6 +55,7 @@ from ._arvin import (
     NotFoundError,
     RefusalError,
     detect_provider,
+    explain_state,
     format_provider_request,
     log,
     normalize_provider_reply,
@@ -65,6 +66,7 @@ from ._arvin import (
     spend,
     stage,
     stage_with_model,
+    validate_state,
 )
 
 __all__ = [
@@ -80,6 +82,7 @@ __all__ = [
     "RefusalError",
     "__version__",
     "detect_provider",
+    "explain_state",
     "format_provider_request",
     "log",
     "normalize_provider_reply",
@@ -90,6 +93,7 @@ __all__ = [
     "spend",
     "stage",
     "stage_with_model",
+    "validate_state",
 ]
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

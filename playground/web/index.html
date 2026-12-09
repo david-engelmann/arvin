@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>arvin Interactive Playground</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #0f141a;
+      --surface: #171e27;
+      --border: #2a3441;
+      --text: #e6edf3;
+      --muted: #9aa7b4;
+      --accent: #3fb950;
+      --warn: #d29922;
+      --danger: #f85149;
+      --code: #0b0f14;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fa;
+        --surface: #ffffff;
+        --border: #d0d7de;
+        --text: #1f2328;
+        --muted: #59636e;
+        --accent: #1a7f37;
+        --warn: #9a6700;
+        --danger: #cf222e;
+        --code: #f1f3f5;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    main { max-width: 1080px; margin: 0 auto; }
+    header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    h1 { margin: 0 0 6px; font-size: 1.75rem; }
+    p.sub { margin: 0; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 10px; margin-bottom: 4px; }
+    textarea, input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--code);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+    }
+    textarea { min-height: 250px; resize: vertical; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    button {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: transparent; color: var(--text); }
+    pre {
+      background: var(--code);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      min-height: 140px;
+    }
+    .status { font-weight: 600; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>arvin Interactive WebAssembly Playground</h1>
+      <p class="sub">Zero-server deadman-state/1 strict validation, deterministic stage ladder simulation, and System One provider dialect codecs running locally in WebAssembly.</p>
+    </header>
+    <div class="grid">
+      <section class="card">
+        <h2>State Document &amp; Time Evaluation</h2>
+        <label for="stateInput">deadman-state/1 JSON</label>
+        <textarea id="stateInput" spellcheck="false"></textarea>
+        <label for="runInput">Run ID</label>
+        <input id="runInput" value="synthetic-agent-1">
+        <label for="nowInput">Evaluation Instant (ISO-8601 UTC offset)</label>
+        <input id="nowInput" value="2031-05-04T12:02:30+00:00">
+        <div class="row">
+          <button id="explainBtn">Explain &amp; Validate</button>
+          <button id="stepDownPreset" class="secondary">Preset 10s (Fall Seat)</button>
+          <button id="escalatePreset" class="secondary">Preset 3m10s (Cut Tools)</button>
+          <button id="resetBtn" class="secondary">Reset Sample</button>
+        </div>
+        <div class="status" id="wasmStatus">Loading arvin_playground.wasm...</div>
+      </section>
+      <section class="card">
+        <h2>Deterministic Output</h2>
+        <label>Validation Result</label>
+        <pre id="validateOut"></pre>
+        <label>Explain Output</label>
+        <pre id="explainOut"></pre>
+        <h2>System One Codec Check</h2>
+        <label for="modelSelect">Decision Model</label>
+        <select id="modelSelect">
+          <option value="jev-1.14.0">jev-1.14.0 (typesafe)</option>
+          <option value="gemini-decision-1">gemini-decision-1 (google)</option>
+          <option value="gpt-6-luna">gpt-6-luna (openai)</option>
+          <option value="pplx-decider-v1.3">pplx-decider-v1.3 (perplexity)</option>
+          <option value="@cf/cloudflare/clef">@cf/cloudflare/clef (cloudflare)</option>
+        </select>
+        <div class="row">
+          <button id="detectBtn">Inspect Provider Wire Form</button>
+        </div>
+        <pre id="providerOut"></pre>
+      </section>
+    </div>
+  </main>
+  <script type="module">
+    import init, {
+      explain_state,
+      provider_detect,
+      provider_format,
+      sample_provider_payload,
+      sample_state_json,
+      validate_state,
+    } from "./pkg/arvin_playground.js";
+
+    const stateEl = document.getElementById("stateInput");
+    const runEl = document.getElementById("runInput");
+    const nowEl = document.getElementById("nowInput");
+    const valOut = document.getElementById("validateOut");
+    const expOut = document.getElementById("explainOut");
+    const provOut = document.getElementById("providerOut");
+    const modelEl = document.getElementById("modelSelect");
+    const statusEl = document.getElementById("wasmStatus");
+
+    function runEvaluation() {
+      valOut.textContent = validate_state(stateEl.value);
+      expOut.textContent = explain_state(stateEl.value, runEl.value, nowEl.value);
+    }
+
+    function runProvider() {
+      const model = modelEl.value;
+      const detected = JSON.parse(provider_detect(model));
+      const payload = sample_provider_payload(model, "SYNTHETIC-TEST-VALUE-vignette");
+      const formatted = JSON.parse(provider_format(payload, detected.provider));
+      provOut.textContent = JSON.stringify({ detected, formatted }, null, 2);
+    }
+
+    init().then(() => {
+      stateEl.value = sample_state_json();
+      statusEl.textContent = "WebAssembly core ready (100% local evaluation).";
+      runEvaluation();
+      runProvider();
+      document.getElementById("explainBtn").addEventListener("click", runEvaluation);
+      document.getElementById("stepDownPreset").addEventListener("click", () => {
+        nowEl.value = "2031-05-04T12:02:30+00:00";
+        runEvaluation();
+      });
+      document.getElementById("escalatePreset").addEventListener("click", () => {
+        nowEl.value = "2031-05-04T12:05:30+00:00";
+        runEvaluation();
+      });
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        stateEl.value = sample_state_json();
+        runEl.value = "synthetic-agent-1";
+        nowEl.value = "2031-05-04T12:02:30+00:00";
+        runEvaluation();
+      });
+      document.getElementById("detectBtn").addEventListener("click", runProvider);
+      modelEl.addEventListener("change", runProvider);
+    }).catch((err) => {
+      statusEl.textContent = "Failed to initialize WebAssembly module: " + err;
+    });
+  </script>
+</body>
+</html>

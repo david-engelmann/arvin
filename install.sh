@@ -4,7 +4,7 @@ set -eu
 
 REPO="david-engelmann/arvin"
 BIN_NAME="arvin"
-VERSION="v0.3.0"
+VERSION="v0.4.0"
 BASE_URL=""
 BIN_DIR=""
 TARGET_OVERRIDE=""
@@ -14,7 +14,7 @@ usage() {
 Usage: install.sh [options]
 
 Options:
-  --version TAG     Release tag to install (default: v0.3.0)
+  --version TAG     Release tag to install (default: v0.4.0)
   --bin-dir DIR     Destination directory for binary (default: ~/.cargo/bin)
   --base-url URL    Override release download base URL (for offline or mirror testing)
   --target TRIPLE   Override target triple detection
@@ -93,11 +93,7 @@ esac
       exit 1
       ;;
   esac
-  if [ "$target_os" = "apple-darwin" ] && [ "$target_arch" = "x86_64" ]; then
-  echo "error: prebuilt macOS archives target aarch64-apple-darwin; build from source with cargo install arvin" >&2
-  exit 1
-fi
-TARGET="${target_arch}-${target_os}"
+  TARGET="${target_arch}-${target_os}"
 fi
 
 if [ -z "$BASE_URL" ]; then
@@ -168,6 +164,12 @@ if [ "${#EXPECTED_SHA}" -ne 64 ]; then
   echo "error: invalid expected SHA-256 digest for $ARCHIVE" >&2
   exit 1
 fi
+case "$EXPECTED_SHA" in
+  *[!0-9a-f]*)
+    echo "error: invalid expected SHA-256 digest for $ARCHIVE" >&2
+    exit 1
+    ;;
+esac
 
 ACTUAL_SHA="$(compute_sha256 "$TMP_DIR/$ARCHIVE")"
 if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
@@ -183,6 +185,7 @@ tar -xzf "$TMP_DIR/$ARCHIVE" -C "$TMP_DIR/extract"
 }
 
 mkdir -p "$BIN_DIR"
-cp "$TMP_DIR/extract/$BIN_NAME" "$BIN_DIR/$BIN_NAME"
-chmod 0755 "$BIN_DIR/$BIN_NAME"
+cp "$TMP_DIR/extract/$BIN_NAME" "$BIN_DIR/.${BIN_NAME}.tmp.$$"
+chmod 0755 "$BIN_DIR/.${BIN_NAME}.tmp.$$"
+mv -f "$BIN_DIR/.${BIN_NAME}.tmp.$$" "$BIN_DIR/$BIN_NAME"
 echo "installed $BIN_NAME ($VERSION) to $BIN_DIR/$BIN_NAME"

@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - "book/**"
+      - "playground/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -22,9 +23,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: "1.91.1"
+          targets: wasm32-unknown-unknown
       - name: Install mdBook 0.4.40
         shell: bash
         run: |
@@ -32,9 +37,23 @@ jobs:
           echo "9ef07fd288ba58ff3b99d1c94e6d414d431c9a61fdb20348e5beb74b823d546b  mdbook.tar.gz" | sha256sum -c -
           tar -xzf mdbook.tar.gz -C "$HOME/.local/bin" || { mkdir -p "$HOME/.local/bin" && tar -xzf mdbook.tar.gz -C "$HOME/.local/bin"; }
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install wasm-pack 0.15.1
+        shell: bash
+        run: |
+          curl -fsSL https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.1/wasm-pack-v0.15.1-x86_64-unknown-linux-musl.tar.gz -o wasm-pack.tar.gz
+          echo "410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2  wasm-pack.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf wasm-pack.tar.gz --strip-components=1 -C "$HOME/.local/bin" wasm-pack-v0.15.1-x86_64-unknown-linux-musl/wasm-pack
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build operator handbook
         run: mdbook build book
-      - uses: actions/upload-pages-artifact@v3
+      - name: Build interactive browser playground
+        shell: bash
+        run: |
+          wasm-pack build playground --target web --out-dir ../target/mdbook/playground/pkg
+          rm -f target/mdbook/playground/pkg/.gitignore
+          cp playground/web/index.html target/mdbook/playground/index.html
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: target/mdbook
@@ -51,4 +70,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

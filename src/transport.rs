@@ -1,14 +1,20 @@
 //! Subprocess judge transport and reply grammar of DM-20 and DM-21.
 
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs::OpenOptions;
+#[cfg(not(target_arch = "wasm32"))]
 use std::io::Write;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
-use crate::evaluate::{Consultation, ModelTransport, Verdict};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::evaluate::ModelTransport;
+use crate::evaluate::{Consultation, Verdict};
 use crate::join::{field_opt, model_number_unit, object_pairs};
 use crate::reader::parse_document;
 use crate::value::{Error, Result, Value};
 use crate::writer::dump_value;
+#[cfg(not(target_arch = "wasm32"))]
 use crate::MODEL_NAME;
 
 /// The levels of the score question, first to tenth, the ten
@@ -82,7 +88,7 @@ pub fn judge_payload_value(model_name: &str, vignette: &str) -> Value {
 }
 
 /// Render the canonical indented DM-21 call payload JSON text.
-fn judge_payload(model_name: &str, vignette: &str) -> String {
+pub(crate) fn judge_payload(model_name: &str, vignette: &str) -> String {
     let value = judge_payload_value(model_name, vignette);
     let mut out = String::new();
     dump_value(&value, 0, &mut out);
@@ -233,11 +239,13 @@ pub fn validate_judge_form(
 
 /// The widest reply body the subprocess transport will read.
 /// A body past the bound is a malformed reply under DM-16.
+#[cfg(not(target_arch = "wasm32"))]
 const REPLY_MAX_BYTES: usize = 64 * 1024;
 
 /// The grace the subprocess transport grants its reader
 /// thread to deliver the drained reply after the helper
 /// status resolves, before the call fails under DM-20.
+#[cfg(not(target_arch = "wasm32"))]
 const READER_GRACE: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// A live transport that drives an operator supplied helper
@@ -254,6 +262,7 @@ const READER_GRACE: std::time::Duration = std::time::Duration::from_millis(500);
 /// the transport inherits the environment of its process and
 /// sets nothing and stores nothing, so the library holds no
 /// key in any form.
+#[cfg(not(target_arch = "wasm32"))]
 pub struct SubprocessTransport {
     program: PathBuf,
     args: Vec<String>,
@@ -261,6 +270,7 @@ pub struct SubprocessTransport {
     model_name: String,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl SubprocessTransport {
     /// Build a transport that runs the program with the arguments, under the timeout.
     pub fn new(
@@ -402,6 +412,7 @@ impl SubprocessTransport {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl ModelTransport for SubprocessTransport {
     fn consult(&self, vignette: &str) -> Consultation {
         let payload = judge_payload(&self.model_name, vignette);
@@ -419,12 +430,14 @@ impl ModelTransport for SubprocessTransport {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 static PAYLOAD_COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// The lowercase hex text of a draw of random bytes, the
 /// suffix the temporary names of this module carry, stated
 /// once for the publication's temporary name and the
 /// payload writer's alike (DM-A44).
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn hex_text(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
@@ -439,6 +452,7 @@ pub(crate) fn hex_text(bytes: &[u8]) -> String {
 /// process id and a counter and a random draw, so no other
 /// call predicts it and a plant standing at the name fails
 /// the write instead of being followed.
+#[cfg(not(target_arch = "wasm32"))]
 fn write_payload_temp(payload: &str) -> std::io::Result<PathBuf> {
     for _ in 0..16 {
         let mut draw = [0u8; 8];

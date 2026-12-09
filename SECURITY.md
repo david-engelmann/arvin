@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Security fixes land on the `0.3.x` release line. Versions prior to `0.3.0` do not receive security patches.
+Security fixes land on the `0.4.x` release line. Versions prior to `0.4.0` do not receive security patches.
 
 ## Security Model
 
