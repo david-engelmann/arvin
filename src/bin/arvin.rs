@@ -21,24 +21,27 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use arvin::inspect::{explain_report_to_value, validation_report_to_value};
+use arvin::mcp::{mcp_config_json, serve_stdio};
 use arvin::{
-    consultation_from_reply_body, judge_timeout_duration, py_float_repr, py_repr_str,
-    validate_judge_form, validate_model_id, Error, FixtureTransport, Instant, ModelTransport,
-    Record, SubprocessTransport, Switch, Value, DEFAULT_JUDGE_TIMEOUT_SECONDS,
-    DEFAULT_MISSED_PROOF_LIMIT, DEFAULT_PROOF_INTERVAL_SECONDS, MODEL_NAME,
+    consultation_from_reply_body, explain_state_file, format_instant, judge_timeout_duration,
+    py_float_repr, py_repr_str, validate_judge_form, validate_model_id, validate_state_file, Error,
+    FixtureTransport, Instant, ModelTransport, Record, SubprocessTransport, Switch, Value,
+    DEFAULT_JUDGE_TIMEOUT_SECONDS, DEFAULT_MISSED_PROOF_LIMIT, DEFAULT_PROOF_INTERVAL_SECONDS,
+    MODEL_NAME,
 };
 
 const MAIN_USAGE: &str =
-    "usage: arvin [-h] [-V] --state STATE {register,prove,spend,pull,stage,log,runs,completions} ...";
+    "usage: arvin [-h] [-V] [--state STATE] {register,prove,spend,pull,stage,log,runs,validate,explain,mcp,mcp-config,completions} ...";
 
 const MAIN_HELP: &str = "\
-usage: arvin [-h] [-V] --state STATE {register,prove,spend,pull,stage,log,runs,completions} ...
+usage: arvin [-h] [-V] [--state STATE] {register,prove,spend,pull,stage,log,runs,validate,explain,mcp,mcp-config,completions} ...
 
 Watch agent runs and walk them down a staged cutoff as the evidence of a
 runaway grows.
 
 positional arguments:
-  {register,prove,spend,pull,stage,log,runs,completions}
+  {register,prove,spend,pull,stage,log,runs,validate,explain,mcp,mcp-config,completions}
     register            open a run record
     prove               record a progress proof for a run
     spend               record a spend report for a run
@@ -46,6 +49,10 @@ positional arguments:
     stage               evaluate a run and report its stage
     log                 show the recorded decision log of a run
     runs                list the standing summary of every run
+    validate            strictly validate a deadman-state/1 state file
+    explain             explain a run's deterministic evaluation without mutating state
+    mcp                 serve read-only MCP stdio JSON-RPC 2.0 inspection tools
+    mcp-config          print MCP client configuration JSON
     completions         print shell completion script without --state
 
 options:
@@ -53,6 +60,18 @@ options:
   -V, --version         show program's version number and exit
   --state STATE         the state file holding the runs, created by the first
                         mutation";
+
+const VALIDATE_USAGE: &str = "usage: arvin validate [-h] [state]";
+const VALIDATE_HELP: &str = "usage: arvin validate [-h] [state]\n\nStrictly validate a deadman-state/1 file without creating a lock file.\n\npositional arguments:\n  state       path to the deadman-state/1 state file (optional when --state is passed)\n\noptions:\n  -h, --help  show this help message and exit";
+
+const EXPLAIN_USAGE: &str = "usage: arvin explain [-h] [state] run [now]";
+const EXPLAIN_HELP: &str = "usage: arvin explain [-h] [state] run [now]\n\nCompute a non-mutating deterministic stage explanation for a run.\n\npositional arguments:\n  state       path to the state file (omit when --state is passed)\n  run         registered run identifier\n  now         ISO-8601 instant with numeric offset (defaults to UTC now)\n\noptions:\n  -h, --help  show this help message and exit";
+
+const MCP_USAGE: &str = "usage: arvin mcp [-h]";
+const MCP_HELP: &str = "usage: arvin mcp [-h]\n\nServe read-only JSON-RPC 2.0 MCP tools on stdin/stdout.\n\noptions:\n  -h, --help  show this help message and exit";
+
+const MCP_CONFIG_USAGE: &str = "usage: arvin mcp-config [-h] {claude-code,codex,cursor}";
+const MCP_CONFIG_HELP: &str = "usage: arvin mcp-config [-h] {claude-code,codex,cursor}\n\npositional arguments:\n  {claude-code,codex,cursor}\n\noptions:\n  -h, --help  show this help message and exit";
 
 const COMPLETIONS_USAGE: &str = "usage: arvin completions [-h] {bash,zsh,fish,powershell}";
 const COMPLETIONS_HELP: &str = "usage: arvin completions [-h] {bash,zsh,fish,powershell}\n\npositional arguments:\n  {bash,zsh,fish,powershell}\n\noptions:\n  -h, --help  show this help message and exit";
@@ -68,16 +87,16 @@ fn print_raw(text: &str) {
 fn completions_script(shell: &str) -> Option<&'static str> {
     match shell {
         "bash" => Some(
-            "_arvin_completions() {\n    local cur prev\n    cur=\"${COMP_WORDS[COMP_CWORD]}\"\n    prev=\"${COMP_WORDS[COMP_CWORD-1]}\"\n    if [[ ${COMP_CWORD} -eq 1 ]]; then\n        COMPREPLY=( $(compgen -W \"register prove spend pull stage log runs completions -h --help -V --version --state\" -- \"${cur}\") )\n        return 0\n    fi\n    if [[ \"${prev}\" == \"completions\" ]]; then\n        COMPREPLY=( $(compgen -W \"bash zsh fish powershell\" -- \"${cur}\") )\n        return 0\n    fi\n    COMPREPLY=( $(compgen -W \"register prove spend pull stage log runs completions -h --help -V --version --state\" -- \"${cur}\") )\n}\ncomplete -F _arvin_completions arvin\n",
+            "_arvin_completions() {\n    local cur prev\n    cur=\"${COMP_WORDS[COMP_CWORD]}\"\n    prev=\"${COMP_WORDS[COMP_CWORD-1]}\"\n    if [[ ${COMP_CWORD} -eq 1 ]]; then\n        COMPREPLY=( $(compgen -W \"register prove spend pull stage log runs validate explain mcp mcp-config completions -h --help -V --version --state\" -- \"${cur}\") )\n        return 0\n    fi\n    if [[ \"${prev}\" == \"completions\" ]]; then\n        COMPREPLY=( $(compgen -W \"bash zsh fish powershell\" -- \"${cur}\") )\n        return 0\n    fi\n    if [[ \"${prev}\" == \"mcp-config\" ]]; then\n        COMPREPLY=( $(compgen -W \"claude-code codex cursor\" -- \"${cur}\") )\n        return 0\n    fi\n    COMPREPLY=( $(compgen -W \"register prove spend pull stage log runs validate explain mcp mcp-config completions -h --help -V --version --state\" -- \"${cur}\") )\n}\ncomplete -F _arvin_completions arvin\n",
         ),
         "zsh" => Some(
-            "#compdef arvin\n_arvin() {\n    local -a subcommands\n    subcommands=('register' 'prove' 'spend' 'pull' 'stage' 'log' 'runs' 'completions')\n    if (( CURRENT == 2 )); then\n        _describe 'command' subcommands\n    elif [[ ${words[2]} == completions ]]; then\n        compadd bash zsh fish powershell\n    else\n        _files\n    fi\n}\ncompdef _arvin arvin\n",
+            "#compdef arvin\n_arvin() {\n    local -a subcommands\n    subcommands=('register' 'prove' 'spend' 'pull' 'stage' 'log' 'runs' 'validate' 'explain' 'mcp' 'mcp-config' 'completions')\n    if (( CURRENT == 2 )); then\n        _describe 'command' subcommands\n    elif [[ ${words[2]} == completions ]]; then\n        compadd bash zsh fish powershell\n    elif [[ ${words[2]} == mcp-config ]]; then\n        compadd claude-code codex cursor\n    else\n        _files\n    fi\n}\ncompdef _arvin arvin\n",
         ),
         "fish" => Some(
-            "complete -c arvin -n '__fish_use_subcommand' -a 'register'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'prove'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'spend'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'pull'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'stage'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'log'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'runs'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'completions'\ncomplete -c arvin -n '__fish_seen_subcommand_from completions' -a 'bash zsh fish powershell'\n",
+            "complete -c arvin -n '__fish_use_subcommand' -a 'register'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'prove'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'spend'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'pull'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'stage'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'log'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'runs'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'validate'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'explain'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'mcp'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'mcp-config'\ncomplete -c arvin -n '__fish_use_subcommand' -a 'completions'\ncomplete -c arvin -n '__fish_seen_subcommand_from completions' -a 'bash zsh fish powershell'\ncomplete -c arvin -n '__fish_seen_subcommand_from mcp-config' -a 'claude-code codex cursor'\n",
         ),
         "powershell" => Some(
-            "Register-ArgumentCompleter -Native -CommandName arvin -ScriptBlock {\n    param($wordToComplete, $commandAst, $cursorPosition)\n    $items = @('register', 'prove', 'spend', 'pull', 'stage', 'log', 'runs', 'completions', '-h', '--help', '-V', '--version', '--state', 'bash', 'zsh', 'fish', 'powershell')\n    $items | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n        [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)\n    }\n}\n",
+            "Register-ArgumentCompleter -Native -CommandName arvin -ScriptBlock {\n    param($wordToComplete, $commandAst, $cursorPosition)\n    $items = @('register', 'prove', 'spend', 'pull', 'stage', 'log', 'runs', 'validate', 'explain', 'mcp', 'mcp-config', 'completions', '-h', '--help', '-V', '--version', '--state', 'bash', 'zsh', 'fish', 'powershell', 'claude-code', 'codex', 'cursor')\n    $items | Where-Object { $_ -like \"$wordToComplete*\" } | ForEach-Object {\n        [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)\n    }\n}\n",
         ),
         _ => None,
     }
@@ -892,6 +911,244 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
             &required_arguments_message(&missing),
         ));
     };
+    if command == "validate" {
+        if !extras.is_empty() {
+            return Ok(parser_fail(
+                VALIDATE_USAGE,
+                "arvin validate",
+                &format!("unrecognized arguments: {}", extras.join(" ")),
+            ));
+        }
+        let mut pos = Vec::new();
+        for tok in &rest {
+            if tok == "-h" || tok == "--help" {
+                print_line(VALIDATE_HELP);
+                return Ok(ExitCode::from(0));
+            }
+            if let Some(val) = tok.strip_prefix("--help=") {
+                return Ok(parser_fail(
+                    VALIDATE_USAGE,
+                    "arvin validate",
+                    &ignored_help_value_message(val),
+                ));
+            }
+            if is_option_like(tok) {
+                return Ok(parser_fail(
+                    VALIDATE_USAGE,
+                    "arvin validate",
+                    &format!("unrecognized arguments: {tok}"),
+                ));
+            }
+            pos.push(tok.clone());
+        }
+        let target_path = match (state_path, pos.len()) {
+            (Some(p), 0) => p,
+            (None, 1) => PathBuf::from(&pos[0]),
+            (None, 0) => {
+                return Ok(parser_fail(
+                    VALIDATE_USAGE,
+                    "arvin validate",
+                    "the following arguments are required: state",
+                ));
+            }
+            (Some(_), _) => {
+                return Ok(parser_fail(
+                    VALIDATE_USAGE,
+                    "arvin validate",
+                    &format!("unrecognized arguments: {}", pos.join(" ")),
+                ));
+            }
+            (None, _) => {
+                return Ok(parser_fail(
+                    VALIDATE_USAGE,
+                    "arvin validate",
+                    &format!("unrecognized arguments: {}", pos[1..].join(" ")),
+                ));
+            }
+        };
+        let report = validate_state_file(&target_path)?;
+        print_line(&arvin::inspect::value_to_json(&validation_report_to_value(
+            &report,
+        )));
+        return Ok(ExitCode::from(0));
+    }
+    if command == "explain" {
+        if !extras.is_empty() {
+            return Ok(parser_fail(
+                EXPLAIN_USAGE,
+                "arvin explain",
+                &format!("unrecognized arguments: {}", extras.join(" ")),
+            ));
+        }
+        let mut pos: Vec<String> = Vec::new();
+        let mut idx = 0usize;
+        while idx < rest.len() {
+            let tok = &rest[idx];
+            if tok == "-h" || tok == "--help" {
+                print_line(EXPLAIN_HELP);
+                return Ok(ExitCode::from(0));
+            }
+            if let Some(val) = tok.strip_prefix("--help=") {
+                return Ok(parser_fail(
+                    EXPLAIN_USAGE,
+                    "arvin explain",
+                    &ignored_help_value_message(val),
+                ));
+            }
+            if is_option_like(tok) {
+                return Ok(parser_fail(
+                    EXPLAIN_USAGE,
+                    "arvin explain",
+                    &format!("unrecognized arguments: {tok}"),
+                ));
+            }
+            pos.push(tok.clone());
+            idx += 1;
+        }
+        let (target_path, run_name, pos_now) = match (state_path, pos.len()) {
+            (Some(p), 1) => (p, pos[0].clone(), None),
+            (Some(p), 2) => (p, pos[0].clone(), Some(pos[1].clone())),
+            (None, 2) => (PathBuf::from(&pos[0]), pos[1].clone(), None),
+            (None, 3) => (PathBuf::from(&pos[0]), pos[1].clone(), Some(pos[2].clone())),
+            (Some(_), 0) => {
+                return Ok(parser_fail(
+                    EXPLAIN_USAGE,
+                    "arvin explain",
+                    "the following arguments are required: run",
+                ));
+            }
+            (None, 0 | 1) => {
+                return Ok(parser_fail(
+                    EXPLAIN_USAGE,
+                    "arvin explain",
+                    "the following arguments are required: state, run",
+                ));
+            }
+            (Some(_), _) => {
+                return Ok(parser_fail(
+                    EXPLAIN_USAGE,
+                    "arvin explain",
+                    &format!("unrecognized arguments: {}", pos[2..].join(" ")),
+                ));
+            }
+            (None, _) => {
+                return Ok(parser_fail(
+                    EXPLAIN_USAGE,
+                    "arvin explain",
+                    &format!("unrecognized arguments: {}", pos[3..].join(" ")),
+                ));
+            }
+        };
+        let now_text = match pos_now {
+            Some(t) => t,
+            None => format_instant(&now_utc()?)?,
+        };
+        let report = explain_state_file(&target_path, &run_name, &now_text)?;
+        print_line(&arvin::inspect::value_to_json(&explain_report_to_value(
+            &report,
+        )));
+        return Ok(ExitCode::from(0));
+    }
+    if command == "mcp" {
+        if state_path.is_some() {
+            return Ok(parser_fail(
+                MCP_USAGE,
+                "arvin mcp",
+                "unrecognized arguments: --state",
+            ));
+        }
+        if !extras.is_empty() {
+            return Ok(parser_fail(
+                MCP_USAGE,
+                "arvin mcp",
+                &format!("unrecognized arguments: {}", extras.join(" ")),
+            ));
+        }
+        if let Some(tok) = rest.first() {
+            if tok == "-h" || tok == "--help" {
+                print_line(MCP_HELP);
+                return Ok(ExitCode::from(0));
+            }
+            if let Some(val) = tok.strip_prefix("--help=") {
+                return Ok(parser_fail(
+                    MCP_USAGE,
+                    "arvin mcp",
+                    &ignored_help_value_message(val),
+                ));
+            }
+            return Ok(parser_fail(
+                MCP_USAGE,
+                "arvin mcp",
+                &format!("unrecognized arguments: {}", rest.join(" ")),
+            ));
+        }
+        let stdin = std::io::stdin();
+        let stdout = std::io::stdout();
+        let mut reader = stdin.lock();
+        let mut writer = stdout.lock();
+        serve_stdio(&mut reader, &mut writer)?;
+        return Ok(ExitCode::from(0));
+    }
+    if command == "mcp-config" {
+        if state_path.is_some() {
+            return Ok(parser_fail(
+                MCP_CONFIG_USAGE,
+                "arvin mcp-config",
+                "unrecognized arguments: --state",
+            ));
+        }
+        if !extras.is_empty() {
+            return Ok(parser_fail(
+                MCP_CONFIG_USAGE,
+                "arvin mcp-config",
+                &format!("unrecognized arguments: {}", extras.join(" ")),
+            ));
+        }
+        for tok in &rest {
+            if tok == "--" {
+                break;
+            }
+            if tok == "-h" || tok == "--help" {
+                print_line(MCP_CONFIG_HELP);
+                return Ok(ExitCode::from(0));
+            }
+            if let Some(val) = tok.strip_prefix("--help=") {
+                return Ok(parser_fail(
+                    MCP_CONFIG_USAGE,
+                    "arvin mcp-config",
+                    &ignored_help_value_message(val),
+                ));
+            }
+        }
+        if rest.is_empty() {
+            return Ok(parser_fail(
+                MCP_CONFIG_USAGE,
+                "arvin mcp-config",
+                "the following arguments are required: client",
+            ));
+        }
+        if rest.len() > 1 {
+            return Ok(parser_fail(
+                MCP_CONFIG_USAGE,
+                "arvin mcp-config",
+                &format!("unrecognized arguments: {}", rest[1..].join(" ")),
+            ));
+        }
+        return match mcp_config_json(&rest[0]) {
+            Ok(json) => {
+                print_line(&json);
+                Ok(ExitCode::from(0))
+            }
+            Err(_) => Ok(parser_fail(
+                MCP_CONFIG_USAGE,
+                "arvin mcp-config",
+                &format!(
+                    "argument client: invalid choice: {} (choose from 'claude-code', 'codex', 'cursor')",
+                    py_repr_str(&rest[0])
+                ),
+            )),
+        };
+    }
     if command == "completions" {
         if state_path.is_some() {
             return Ok(parser_fail(

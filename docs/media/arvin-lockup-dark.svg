@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 168" width="960" height="168" role="img" aria-label="arvin v0.4.0 brand lockup">
+  <defs>
+    <linearGradient id="ar-lk-bg-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b101b"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#0b1120"/>
+    </linearGradient>
+    <linearGradient id="ar-lk-acc-dark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#ef4444"/>
+    </linearGradient>
+    <pattern id="ar-lk-grid-dark" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94a3b8" fill-opacity="0.12"/>
+    </pattern>
+  </defs>
+  <rect x="4" y="4" width="952" height="160" rx="18" fill="url(#ar-lk-bg-dark)" stroke="#243247" stroke-width="1.5"/>
+  <rect x="4" y="4" width="952" height="160" rx="18" fill="url(#ar-lk-grid-dark)"/>
+  <path d="M 24 4.75 L 936 4.75" stroke="url(#ar-lk-acc-dark)" stroke-width="2.5" stroke-linecap="round"/>
+
+  <rect x="34" y="34" width="84" height="84" rx="20" fill="#2b1710" stroke="#f59e0b" stroke-width="2"/>
+  <path d="M 56 96 L 76 56 L 96 96" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 62 84 L 90 84" stroke="#ef4444" stroke-width="3.6" stroke-linecap="round"/>
+  <circle cx="76" cy="56" r="4.5" fill="#ef4444"/>
+
+  <text x="142" y="78" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="44" font-weight="800" fill="#f8fafc" letter-spacing="-1.2">arvin</text>
+  <rect x="266" y="49" width="76" height="26" rx="13" fill="#2b1710" stroke="#f59e0b" stroke-width="1.2"/>
+  <text x="304" y="66" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="13" font-weight="700" fill="#fdba74">v0.4.0</text>
+
+  <text x="142" y="114" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="17" font-weight="500" fill="#94a3b8">Staged kill switch and safety ladder for autonomous agents.</text>
+
+  <rect x="646" y="42" width="280" height="32" rx="10" fill="#0c291a" stroke="#6ee7b7" stroke-width="1"/>
+  <text x="786" y="62" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12.5" font-weight="700" fill="#6ee7b7">8.3 us validate | 9.0 us explain</text>
+  <rect x="646" y="88" width="280" height="32" rx="10" fill="#0d2538" stroke="#7dd3fc" stroke-width="1"/>
+  <text x="786" y="108" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12.5" font-weight="700" fill="#7dd3fc">6 rungs | 2-eval fall hysteresis</text>
+</svg>

@@ -57,9 +57,10 @@ use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
 
 use arvin_core::{
-    consultation_from_reply_body, judge_payload_value, validate_model_id, Consultation,
-    DecisionProvider, Error, FixtureTransport, Instant, ModelTransport, Record, RunSummary,
-    StageReport, SubprocessTransport, Switch, Value, Verdict, DEFAULT_JUDGE_TIMEOUT_SECONDS,
+    consultation_from_reply_body, explain_state_file, judge_payload_value, validate_model_id,
+    validate_state_file, Consultation, DecisionProvider, Error, ExplainReport, FixtureTransport,
+    Instant, ModelTransport, Record, RunSnapshot, RunSummary, StageReport, SubprocessTransport,
+    Switch, ValidationReport, Value, Verdict, DEFAULT_JUDGE_TIMEOUT_SECONDS,
     DEFAULT_MISSED_PROOF_LIMIT, DEFAULT_PROOF_INTERVAL_SECONDS, JUDGE_MODELS, LEGACY_MODEL_NAME,
     MODEL_NAME,
 };
@@ -1136,6 +1137,96 @@ fn parse_provider_arg(
     }
 }
 
+fn run_snapshot_dict(py: Python<'_>, snapshot: &RunSnapshot) -> PyResult<Py<PyDict>> {
+    let dict = PyDict::new(py);
+    dict.set_item("id", &snapshot.id)?;
+    dict.set_item("registered_at", &snapshot.registered_at)?;
+    dict.set_item(
+        "proof_interval_seconds",
+        value_to_py(py, &snapshot.proof_interval_seconds)?,
+    )?;
+    dict.set_item("missed_proof_limit", snapshot.missed_proof_limit)?;
+    dict.set_item("soft_ceiling", snapshot.soft_ceiling)?;
+    dict.set_item("hard_ceiling", snapshot.hard_ceiling)?;
+    dict.set_item("spend_total", snapshot.spend_total)?;
+    dict.set_item("last_proof_at", snapshot.last_proof_at.as_deref())?;
+    dict.set_item("stage", &snapshot.stage)?;
+    dict.set_item("clear_streak", value_to_py(py, &snapshot.clear_streak)?)?;
+    dict.set_item("killed", snapshot.killed)?;
+    dict.set_item("streak_ancestry", snapshot.streak_ancestry)?;
+    dict.set_item("log_len", snapshot.log_len)?;
+    Ok(dict.unbind())
+}
+
+fn validation_dict(py: Python<'_>, report: &ValidationReport) -> PyResult<Py<PyDict>> {
+    let dict = PyDict::new(py);
+    dict.set_item("valid", report.valid)?;
+    dict.set_item("format", &report.format)?;
+    dict.set_item("run_count", report.runs.len())?;
+    let runs_list: PyResult<Vec<Py<PyDict>>> = report
+        .runs
+        .iter()
+        .map(|snap| run_snapshot_dict(py, snap))
+        .collect();
+    dict.set_item("runs", PyList::new(py, runs_list?)?)?;
+    Ok(dict.unbind())
+}
+
+fn explain_dict(py: Python<'_>, report: &ExplainReport) -> PyResult<Py<PyDict>> {
+    let dict = PyDict::new(py);
+    dict.set_item("run", &report.run)?;
+    dict.set_item("now", &report.now)?;
+    dict.set_item("recorded_stage", &report.recorded_stage)?;
+    dict.set_item("killed", report.killed)?;
+    dict.set_item("warranted_stage", &report.warranted_stage)?;
+    dict.set_item("projected_stage", &report.projected_stage)?;
+    dict.set_item("projected_action", &report.projected_action)?;
+    dict.set_item("reasons", PyList::new(py, &report.reasons)?)?;
+    let missed_val = match report.missed_proofs.parse::<i128>() {
+        Ok(n) => Value::Int(n),
+        Err(_) => Value::BigInt(report.missed_proofs.clone()),
+    };
+    dict.set_item("missed_proofs", value_to_py(py, &missed_val)?)?;
+    dict.set_item("missed_proof_warrant", &report.missed_proof_warrant)?;
+    dict.set_item(
+        "proof_interval_seconds",
+        value_to_py(py, &report.proof_interval_seconds)?,
+    )?;
+    dict.set_item("missed_proof_limit", report.missed_proof_limit)?;
+    dict.set_item("spend_total", report.spend_total)?;
+    dict.set_item("soft_ceiling", report.soft_ceiling)?;
+    dict.set_item("hard_ceiling", report.hard_ceiling)?;
+    dict.set_item("clear_streak", value_to_py(py, &report.clear_streak)?)?;
+    dict.set_item("streak_ancestry", report.streak_ancestry)?;
+    dict.set_item("reference_instant", &report.reference_instant)?;
+    dict.set_item("stale", report.stale)?;
+    dict.set_item("consultation_seat", report.consultation_seat.as_deref())?;
+    dict.set_item("log_len", report.log_len)?;
+    Ok(dict.unbind())
+}
+
+/// Strictly validate a deadman-state/1 file on disk without creating lock files or following symlinks.
+#[pyfunction]
+fn validate_state(py: Python<'_>, state: PathBuf) -> PyResult<Py<PyDict>> {
+    check_not_reentrant(&state)?;
+    let report = py
+        .detach(|| validate_state_file(&state))
+        .map_err(to_py_error)?;
+    validation_dict(py, &report)
+}
+
+/// Explain a run's deterministic evaluation stage at ISO-8601 instant `now` without mutating state.
+#[pyfunction]
+fn explain_state(py: Python<'_>, state: PathBuf, run: &str, now: &str) -> PyResult<Py<PyDict>> {
+    check_not_reentrant(&state)?;
+    let run_owned = run.to_string();
+    let now_owned = now.to_string();
+    let report = py
+        .detach(|| explain_state_file(&state, &run_owned, &now_owned))
+        .map_err(to_py_error)?;
+    explain_dict(py, &report)
+}
+
 /// Detect the canonical System One provider dialect name for a model identifier.
 #[pyfunction]
 fn detect_provider(model: &Bound<'_, PyString>) -> PyResult<&'static str> {
@@ -1221,6 +1312,8 @@ fn _arvin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(stage_with_model, m)?)?;
     m.add_function(wrap_pyfunction!(log, m)?)?;
     m.add_function(wrap_pyfunction!(runs, m)?)?;
+    m.add_function(wrap_pyfunction!(validate_state, m)?)?;
+    m.add_function(wrap_pyfunction!(explain_state, m)?)?;
     m.add_function(wrap_pyfunction!(detect_provider, m)?)?;
     m.add_function(wrap_pyfunction!(format_provider_request, m)?)?;
     m.add_function(wrap_pyfunction!(normalize_provider_reply, m)?)?;

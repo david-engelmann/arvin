@@ -34,10 +34,14 @@
 //! exclusive publish temporary.
 
 mod evaluate;
+pub mod inspect;
 mod instant;
 mod join;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod mcp;
 mod providers;
 mod reader;
+#[cfg(not(target_arch = "wasm32"))]
 mod switch;
 mod transport;
 mod validate;
@@ -47,6 +51,7 @@ mod writer;
 
 /// The format name every state file carries.
 pub const FORMAT_NAME: &str = "deadman-state/1";
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) const LOCK_SUFFIX: &str = ".lock";
 /// The longest run name, in characters.
 pub const NAME_MAX: usize = 64;
@@ -264,16 +269,25 @@ pub(crate) const INT_DIGIT_LIMIT: usize = 4300;
 pub(crate) const MAX_NESTING: usize = 256;
 
 pub use evaluate::{Consultation, FixtureTransport, ModelTransport, StageReport, Verdict};
+pub use inspect::{
+    explain_state_bytes, explain_state_json, log_from_bytes, simulate_stage_json,
+    validate_state_bytes, validate_state_json, ExplainReport, RunSnapshot, ValidationReport,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use inspect::{
+    explain_state_file, log_from_file, read_regular_checked, runs_from_file, validate_state_file,
+};
 pub use instant::{format_instant, parse_instant, Instant};
 pub use join::Record;
 pub use providers::{
     cloudflare_endpoint, cloudflare_route_model, detect_provider, format_provider_request,
     normalize_provider_reply, wire_model_name, DecisionProvider,
 };
+#[cfg(not(target_arch = "wasm32"))]
 pub use switch::{RunSummary, Switch};
-pub use transport::{
-    consultation_from_reply_body, judge_payload_value, validate_judge_form, SubprocessTransport,
-};
+#[cfg(not(target_arch = "wasm32"))]
+pub use transport::SubprocessTransport;
+pub use transport::{consultation_from_reply_body, judge_payload_value, validate_judge_form};
 pub use validate::{
     validate_ceiling, validate_missed_proof_limit, validate_name, validate_note,
     validate_proof_interval, validate_spend_amount,

@@ -111,7 +111,11 @@ fn check_prose_violations(text: &str) -> Vec<String> {
             }
             continue;
         }
-        if in_fence || trimmed.starts_with("<!--") {
+        // Mechanical consequence of obligation DM-33 permitting standalone HTML picture and source tags on their own lines in README.md.
+        if in_fence
+            || trimmed.starts_with("<!--")
+            || (trimmed.starts_with('<') && trimmed.ends_with('>'))
+        {
             continue;
         }
         let cleaned = if trimmed.starts_with('|') {
@@ -239,16 +243,16 @@ fn readme_install_and_guides_sections_are_verified() {
     // manylinux_2_35 from the runners' glibc, and the hosted build's tag
     // is set inside the maturin-action build environment, and the
     // published asset name governs.
-    // Mechanical consequence of obligation DM-29: v0.3.0 isolates codepoint_scan so bare
-    // `cargo install arvin` and `pip install arvin` work directly alongside install.sh and binstall.
+    // Mechanical consequence of obligation DM-33 advancing v0.4.0 release references and media visuals.
     for required in [
         "cargo install arvin",
         "pip install arvin",
         "cargo binstall arvin",
-        "https://github.com/david-engelmann/arvin/releases/tag/v0.3.0",
-        "arvin-v0.3.0-x86_64-unknown-linux-gnu.tar.gz",
-        "arvin-0.3.0-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "https://github.com/david-engelmann/arvin/releases/tag/v0.4.0",
+        "arvin-v0.4.0-x86_64-unknown-linux-gnu.tar.gz",
+        "arvin-0.4.0-cp39-abi3-manylinux_2_34_x86_64.whl",
         "install.sh",
+        "install.ps1",
         "cargo install --path .",
         "[docs/GUIDE.md](docs/GUIDE.md)",
         "[examples/README.md](examples/README.md)",
@@ -358,9 +362,13 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
             "{rel} missing light theme rule"
         );
     }
-    // DM-P175: pin hero.svg version badge at 0.3.0.
+    // Mechanical consequence of obligation DM-33 advancing hero.svg version badge to v0.4.0.
     let hero_svg = std::fs::read_to_string(repo_root().join("docs/assets/hero.svg")).unwrap();
-    assert!(hero_svg.contains(">v0.3.0</text>") && !hero_svg.contains("v0.2."));
+    assert!(
+        hero_svg.contains(">v0.4.0</text>")
+            && !hero_svg.contains("v0.3.")
+            && !hero_svg.contains("v0.2.")
+    );
     let reject_notsvg = Command::new(find_python())
         .args([
             "-c",
@@ -370,20 +378,23 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
         .expect("negative SVG root check");
     assert!(!reject_notsvg.status.success());
 
+    // Mechanical consequence of obligation DM-33 adopting adaptive HTML picture embeds under docs/media/ and concise README ladder table wording.
     let readme = std::fs::read_to_string(repo_root().join("README.md")).expect("README.md");
     for needle in [
-        "![arvin overview](docs/assets/hero.svg)",
-        "![arvin architecture](docs/assets/architecture.svg)",
-        "![arvin safety stack](docs/assets/safety-stack.svg)",
+        "docs/media/arvin-lockup-dark.svg",
+        "docs/media/demo.gif",
+        "docs/media/how-it-works-dark.svg",
+        "docs/media/ladder-hysteresis-dark.svg",
+        "docs/media/safety-stack-dark.svg",
         "## Architecture",
         "| Stage | Upward warrant | Recovery rule | Host enforcement action |",
-        "Steps down on `2`nd clean evaluation (requiring `>= 0.85` model endorsement when judged)",
+        "Steps down on `2`nd clean evaluation",
         "ci.yml/badge.svg",
         "portability.yml/badge.svg",
         "crates.io/crates/arvin",
         "docs.rs/arvin",
-        // Mechanical consequence of obligation DM-29 advancing release tag references from v0.2.1 to v0.3.0.
-        "releases/tag/v0.3.0",
+        // Mechanical consequence of obligation DM-33 advancing release tag references to v0.4.0.
+        "releases/tag/v0.4.0",
         "license-MIT-blue.svg",
         "[Install](#install)",
         "[Quickstart](#quickstart)",
@@ -680,7 +691,8 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
                 "name: Bug report",
                 "SECURITY.md",
                 "arvin --version",
-                "placeholder: \"arvin 0.3.0\"",
+                // Mechanical consequence of obligation DM-33 advancing bug_report.yml placeholder to arvin 0.4.0.
+                "placeholder: \"arvin 0.4.0\"",
             ][..],
         ),
         (
@@ -732,14 +744,21 @@ fn dm29_contract_docs_index_examples_index_and_handbook_are_clean() {
     assert_sanitized(&contract_path, dm29_section);
     assert!(dm29_section.contains("Obligation DM-29"));
 
+    // Mechanical consequence of obligation DM-33 expanding the operator handbook to twelve chapters.
     for rel in [
         "docs/README.md",
         "examples/README.md",
         "book/src/README.md",
+        "book/src/quickstart.md",
         "book/src/guide.md",
         "book/src/architecture.md",
+        "book/src/ladder-and-hysteresis.md",
         "book/src/formats.md",
+        "book/src/cli-reference.md",
+        "book/src/system-one-judges.md",
+        "book/src/mcp-and-plugins.md",
         "book/src/integration.md",
+        "book/src/benchmarks.md",
         "book/src/security.md",
     ] {
         let p = repo_root().join(rel);

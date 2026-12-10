@@ -1,0 +1,21 @@
+{
+  "name": "arvin",
+  "version": "0.4.0",
+  "description": "Read-only deadman-state/1 watchdog inspector and System One provider MCP server for agent run safety.",
+  "author": {
+    "name": "david-engelmann",
+    "url": "https://github.com/david-engelmann"
+  },
+  "homepage": "https://david-engelmann.github.io/arvin/",
+  "repository": "https://github.com/david-engelmann/arvin",
+  "documentationUrl": "https://david-engelmann.github.io/arvin/",
+  "license": "MIT",
+  "keywords": ["agents", "safety", "kill-switch", "budget", "mcp"],
+  "icon": "./docs/media/icon.png",
+  "mcpServers": {
+    "arvin": {
+      "command": "arvin",
+      "args": ["mcp"]
+    }
+  }
+}

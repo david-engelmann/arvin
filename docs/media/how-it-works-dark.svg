@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 988 196" width="988" height="196" role="img" aria-label="arvin deterministic evaluation lifecycle">
+  <rect x="4" y="4" width="980" height="188" rx="16" fill="#0f172a" stroke="#243247" stroke-width="1.5"/>
+  <text x="28" y="36" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="18" font-weight="700" fill="#f8fafc">Deterministic Evaluation Cycle</text>
+  <text x="960" y="36" text-anchor="end" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" fill="#94a3b8">Exclusive flock | Atomic temp rename</text>
+  <rect x="28" y="58" width="172" height="114" rx="12" fill="#151f32" stroke="#6ee7b7" stroke-width="1.4"/>
+  <rect x="38" y="68" width="152" height="24" rx="7" fill="#0c291a"/>
+  <text x="114.0" y="84" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="700" fill="#6ee7b7">1. REGISTER</text>
+  <text x="114.0" y="118" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13.5" font-weight="600" fill="#e2e8f0">deadman-state/1</text>
+  <text x="114.0" y="142" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">Interval + ceilings</text>
+  <path d="M 202 115 L 216 115" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 211 110 L 217 115 L 211 120" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="218" y="58" width="172" height="114" rx="12" fill="#151f32" stroke="#5eead4" stroke-width="1.4"/>
+  <rect x="228" y="68" width="152" height="24" rx="7" fill="#112625"/>
+  <text x="304.0" y="84" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="700" fill="#5eead4">2. PROVE &amp; SPEND</text>
+  <text x="304.0" y="118" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13.5" font-weight="600" fill="#e2e8f0">Heartbeats + cost</text>
+  <text x="304.0" y="142" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">Freshness clock</text>
+  <path d="M 392 115 L 406 115" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 401 110 L 407 115 L 401 120" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="408" y="58" width="172" height="114" rx="12" fill="#151f32" stroke="#f59e0b" stroke-width="1.4"/>
+  <rect x="418" y="68" width="152" height="24" rx="7" fill="#2a2009"/>
+  <text x="494.0" y="84" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="700" fill="#fde68a">3. EVALUATE</text>
+  <text x="494.0" y="118" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13.5" font-weight="600" fill="#e2e8f0">Missed proof count</text>
+  <text x="494.0" y="142" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">Immediate rise</text>
+  <path d="M 582 115 L 596 115" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 591 110 L 597 115 L 591 120" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="598" y="58" width="172" height="114" rx="12" fill="#151f32" stroke="#7dd3fc" stroke-width="1.4"/>
+  <rect x="608" y="68" width="152" height="24" rx="7" fill="#0d2538"/>
+  <text x="684.0" y="84" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="700" fill="#7dd3fc">4. SYSTEM ONE</text>
+  <text x="684.0" y="118" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13.5" font-weight="600" fill="#e2e8f0">Middle rungs only</text>
+  <text x="684.0" y="142" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">>= 0.60 / >= 0.85</text>
+  <path d="M 772 115 L 786 115" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 781 110 L 787 115 L 781 120" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="788" y="58" width="172" height="114" rx="12" fill="#151f32" stroke="#fca5a5" stroke-width="1.4"/>
+  <rect x="798" y="68" width="152" height="24" rx="7" fill="#311217"/>
+  <text x="874.0" y="84" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" font-weight="700" fill="#fca5a5">5. LATCH &amp; LOG</text>
+  <text x="874.0" y="118" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="13.5" font-weight="600" fill="#e2e8f0">flocked atomic rename</text>
+  <text x="874.0" y="142" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">1..N audit trail</text>
+</svg>

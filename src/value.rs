@@ -64,6 +64,7 @@ pub(crate) fn corrupt(message: String) -> Error {
     Error::Corrupt(format!("the state is corrupt, {message}"))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn corrupt_unreadable(err: &std::io::Error) -> Error {
     corrupt(format!("the state file cannot be read, {err}"))
 }

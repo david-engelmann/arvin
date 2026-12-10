@@ -1,11 +1,11 @@
 [workspace]
-members = [".", "bindings", "crates/codepoint_scan"]
-default-members = [".", "bindings", "crates/codepoint_scan"]
+members = [".", "bindings", "crates/codepoint_scan", "playground"]
+default-members = [".", "bindings", "crates/codepoint_scan", "playground"]
 resolver = "2"
 
 [package]
 name = "arvin"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.91"
 default-run = "arvin"
@@ -17,7 +17,7 @@ homepage = "https://david-engelmann.github.io/arvin/"
 documentation = "https://docs.rs/arvin"
 keywords = ["agent", "safety", "kill-switch", "budget", "escalation"]
 categories = ["command-line-utilities", "development-tools"]
-exclude = [".github/**", "bindings/**", "book/**", "crates/**", "docs/assets/*-dark.svg", "docs/assets/*-light.svg", "docs/assets/social-card.*", "install.sh", "python/**", "pyproject.toml", "tests/fixtures/**"]
+exclude = [".claude-plugin/**", ".codex-plugin/**", ".codexignore", ".cursor-plugin/**", ".github/**", "bindings/**", "book/**", "crates/**", "deny.toml", "docs/assets/*-dark.svg", "docs/assets/*-light.svg", "docs/assets/social-card.*", "docs/media/**", "install.ps1", "install.sh", "packaging/**", "playground/**", "python/**", "pyproject.toml", "requirements.lock", "scripts/**", "skills/**", "tests/fixtures/**"]
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-v{ version }-{ target }.{ archive-format }"
@@ -35,7 +35,7 @@ path = "src/lib.rs"
 name = "arvin"
 path = "src/bin/arvin.rs"
 
-[dependencies]
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 fs2 = "0.4"
 getrandom = "0.3"
 

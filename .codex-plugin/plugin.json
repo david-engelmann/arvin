@@ -1,0 +1,39 @@
+{
+  "name": "arvin",
+  "version": "0.4.0",
+  "description": "Read-only deadman-state/1 watchdog inspector and System One provider MCP server for agent run safety.",
+  "author": {
+    "name": "david-engelmann",
+    "url": "https://github.com/david-engelmann"
+  },
+  "homepage": "https://david-engelmann.github.io/arvin/",
+  "repository": "https://github.com/david-engelmann/arvin",
+  "license": "MIT",
+  "keywords": ["agents", "safety", "kill-switch", "budget", "mcp"],
+  "skills": "./skills/",
+  "mcpServers": {
+    "arvin": {
+      "command": "arvin",
+      "args": ["mcp"]
+    }
+  },
+  "interface": {
+    "displayName": "arvin",
+    "shortDescription": "Deadman switch inspector, stage diagnostics, and System One MCP",
+    "longDescription": "Read-only deadman-state/1 watchdog inspector, stage explanation engine, and System One provider codec MCP server for bounded autonomous runs.",
+    "developerName": "david-engelmann",
+    "category": "Security",
+    "capabilities": ["Read"],
+    "websiteURL": "https://david-engelmann.github.io/arvin/",
+    "privacyPolicyURL": "https://david-engelmann.github.io/arvin/security.html",
+    "termsOfServiceURL": "https://david-engelmann.github.io/arvin/security.html#threat-boundaries-and-disclosure",
+    "defaultPrompt": [
+      "Validate a deadman-state/1 state file and explain any corruption",
+      "Inspect run summaries or explain why a run moved to warn, throttle, cut tools, cut budget, or kill",
+      "Detect the System One provider dialect for a judge model identifier"
+    ],
+    "composerIcon": "./docs/media/icon.png",
+    "logo": "./docs/media/icon.png",
+    "screenshots": ["./docs/assets/social-card.png"]
+  }
+}

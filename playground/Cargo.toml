@@ -1,0 +1,16 @@
+[package]
+name = "arvin-playground"
+version = "0.4.0"
+edition = "2021"
+rust-version = "1.91"
+publish = false
+license = "MIT"
+repository = "https://github.com/david-engelmann/arvin"
+description = "Interactive WebAssembly playground for arvin deadman-state/1 inspection and System One provider codecs."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+arvin = { path = ".." }
+wasm-bindgen = "0.2"

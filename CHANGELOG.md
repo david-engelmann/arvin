@@ -2,6 +2,13 @@
 
 All notable changes to arvin are recorded in this file.
 
+## 0.4.0 on 2026-12-09
+
+- Added root `deny.toml`, `.codexignore`, `.github/dependabot.yml`, Node-24 SHA-pinned CI and release workflows with SLSA build provenance, `x86_64-apple-darwin` release tarballs, Windows `install.ps1`, Homebrew formula `packaging/homebrew/arvin.rb`, and synthetic benchmark `examples/bench.rs` under `DM-30`.
+- Added read-only `validate` and `explain` operations across library, CLI (`arvin validate`, `arvin explain`), and Python bindings (`arvin.validate_state`, `arvin.explain_state`) without creating `.lock` files on missing paths and refusing symlinks under `DM-31`.
+- Added read-only stdio JSON-RPC 2.0 server `arvin mcp` (`arvin_validate`, `arvin_runs`, `arvin_explain`, `arvin_log`, `arvin_provider_detect`), `arvin mcp-config`, multi-client `.claude-plugin`/`.codex-plugin`/`.cursor-plugin` manifests, `skills/arvin/SKILL.md`, and fail-closed `examples/hooks/claude-pre-tool-use.py` under `DM-31`.
+- Enabled `wasm32-unknown-unknown` core library compilation, added the `playground/` WASM crate and zero-server `playground/web/index.html` published at GitHub Pages `/playground/`, expanded the mdBook handbook to twelve chapters, and shipped deterministic brand media + terminal demo assets under `DM-32` and `DM-33`.
+
 ## 0.3.0 on 2026-12-03
 
 - Isolated the internal `codepoint_scan` gate binary into an unpublished `crates/codepoint_scan` workspace member so bare `cargo install arvin` and `cargo install --path .` install only the `arvin` binary without `--bin arvin` under `DM-29`.

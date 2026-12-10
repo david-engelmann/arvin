@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 220" width="1000" height="220" role="img" aria-label="arvin six stage cutoff ladder">
+  <rect x="4" y="4" width="992" height="212" rx="16" fill="#0f172a" stroke="#243247" stroke-width="1.5"/>
+  <text x="28" y="38" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="18" font-weight="700" fill="#f8fafc">Six-Rung Escalation Ladder &amp; Asymmetric Hysteresis</text>
+  <text x="972" y="38" text-anchor="end" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="12" fill="#f59e0b">Rise instant | Fall on 2nd clean eval</text>
+  <rect x="26" y="60" width="148" height="106" rx="11" fill="#0c291a" stroke="#6ee7b7" stroke-width="1.4"/>
+  <text x="100.0" y="88" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="14" font-weight="700" fill="#6ee7b7">none</text>
+  <text x="100.0" y="114" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12.5" font-weight="600" fill="#e2e8f0">0 missed</text>
+  <text x="100.0" y="140" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">Full access</text>
+  <rect x="186" y="60" width="148" height="106" rx="11" fill="#0d2538" stroke="#7dd3fc" stroke-width="1.4"/>
+  <text x="260.0" y="88" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="14" font-weight="700" fill="#7dd3fc">warn</text>
+  <text x="260.0" y="114" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12.5" font-weight="600" fill="#e2e8f0">1 missed</text>
+  <text x="260.0" y="140" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">Log + notify</text>
+  <rect x="346" y="60" width="148" height="106" rx="11" fill="#112625" stroke="#5eead4" stroke-width="1.4"/>
+  <text x="420.0" y="88" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="14" font-weight="700" fill="#5eead4">throttle</text>
+  <text x="420.0" y="114" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12.5" font-weight="600" fill="#e2e8f0">2 missed</text>
+  <text x="420.0" y="140" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">Slow cadence</text>
+  <rect x="506" y="60" width="148" height="106" rx="11" fill="#2a2009" stroke="#f59e0b" stroke-width="1.4"/>
+  <text x="580.0" y="88" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="14" font-weight="700" fill="#fde68a">cut tools</text>
+  <text x="580.0" y="114" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12.5" font-weight="600" fill="#e2e8f0">3 missed</text>
+  <text x="580.0" y="140" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">Strip side-effects</text>
+  <rect x="666" y="60" width="148" height="106" rx="11" fill="#2b1710" stroke="#fdba74" stroke-width="1.4"/>
+  <text x="740.0" y="88" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="14" font-weight="700" fill="#fdba74">cut budget</text>
+  <text x="740.0" y="114" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12.5" font-weight="600" fill="#e2e8f0">4+ or soft</text>
+  <text x="740.0" y="140" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">Freeze spend</text>
+  <rect x="826" y="60" width="148" height="106" rx="11" fill="#311217" stroke="#ef4444" stroke-width="1.4"/>
+  <text x="900.0" y="88" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="14" font-weight="700" fill="#fca5a5">kill</text>
+  <text x="900.0" y="114" text-anchor="middle" font-family='ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif' font-size="12.5" font-weight="600" fill="#e2e8f0">limit or hard</text>
+  <text x="900.0" y="140" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#94a3b8">Latched forever</text>
+  <rect x="26" y="178" width="948" height="26" rx="8" fill="#151f32" stroke="#334155" stroke-width="1"/>
+  <text x="500" y="195" text-anchor="middle" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace' font-size="11.5" fill="#cbd5e1">Middle rungs (warn, throttle, cut tools) open a System One seat | kill latches permanently with zero unlock path</text>
+</svg>

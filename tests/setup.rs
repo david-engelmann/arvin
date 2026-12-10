@@ -136,10 +136,13 @@ fn readme_status_states_one_hundred_of_one_hundred() {
     // bare count is a substring of every two digit count that
     // ends in the same digit and a pin on it would pass over
     // a wrong statement of the closed rounds.
-    // Mechanical consequence of obligation DM-29 retiring the internal rounds-ledger sentence
-    // from public copy while preserving the seed SHA and contract obligation range.
-    assert!(!status.contains("Closed perfection rounds"));
-    assert!(status.contains("aa48f0fe5d57b8bc0e01db2c687ed128e1e0f2d4"));
+    // Mechanical consequence of obligation DM-33 retiring both the internal rounds-ledger sentence
+    // and raw remote seed commit SHA sentence from storefront README copy while preserving aa48f0fe5d57b8bc0e01db2c687ed128e1e0f2d4 in CONTRACT.md S1 and DM-33.
+    assert!(!text.contains("Closed perfection rounds"));
+    assert!(!text.contains("Round 4"));
+    assert!(!status.contains("aa48f0fe5d57b8bc0e01db2c687ed128e1e0f2d4"));
+    assert!(status.contains("obligations DM-1 to DM-33") || status.contains("DM-1 through DM-33"));
+    assert!(read("CONTRACT.md").contains("aa48f0fe5d57b8bc0e01db2c687ed128e1e0f2d4"));
 }
 
 /// Whether an `if:` value disables its step or job. The value
@@ -402,7 +405,8 @@ fn ci_carries_the_fleet_credential_hygiene() {
     // judgement runs over each step's own block rather than
     // over the whole text, where one step's false setting
     // would cover the other step's omission or true value.
-    assert_eq!(checkout_steps_all_disable_credentials(&text), 2);
+    // Mechanical consequence of obligation DM-30 adding deny and plugin-scan jobs (4 checkouts).
+    assert_eq!(checkout_steps_all_disable_credentials(&text), 4);
     assert!(!text.contains("persist-credentials: true"));
     assert!(!text.contains("rust-toolchain@master"));
     assert!(toolchain_pins_all_full(&text));
@@ -1505,12 +1509,11 @@ fn checkout_steps_all_disable_credentials(workflow_text: &str) -> usize {
 
 #[test]
 fn dm26_release_packaging_metadata_and_version_parity() {
-    // Mechanical consequence of obligation DM-29 advancing package version parity to 0.3.0
-    // and pointing homepage at the GitHub Pages operator handbook.
-    assert_eq!(env!("CARGO_PKG_VERSION"), "0.3.0");
+    // Mechanical consequence of obligation DM-33 advancing package version parity to 0.4.0.
+    assert_eq!(env!("CARGO_PKG_VERSION"), "0.4.0");
     let cargo_toml = read("Cargo.toml");
     for required in [
-        "version = \"0.3.0\"",
+        "version = \"0.4.0\"",
         "rust-version = \"1.91\"",
         "default-run = \"arvin\"",
         "readme = \"README.md\"",
@@ -1528,17 +1531,17 @@ fn dm26_release_packaging_metadata_and_version_parity() {
         assert!(cargo_toml.contains(required), "missing {required}");
     }
     let bind_cargo = read("bindings/Cargo.toml");
-    assert!(bind_cargo.contains("version = \"0.3.0\""));
+    assert!(bind_cargo.contains("version = \"0.4.0\""));
     assert!(bind_cargo.contains("publish = false"));
     assert!(!root().join("bindings/pyproject.toml").exists());
     let pyproject = read("pyproject.toml");
-    assert!(pyproject.contains("version = \"0.3.0\""));
+    assert!(pyproject.contains("version = \"0.4.0\""));
     assert!(pyproject.contains("readme = \"README.md\""));
     assert!(pyproject.contains("manifest-path = \"bindings/Cargo.toml\""));
     assert!(pyproject.contains("python-source = \"python\""));
     assert!(pyproject.contains("[project.urls]"));
     let init_py = read("python/arvin/__init__.py");
-    assert!(init_py.contains("__version__ = \"0.3.0\""));
+    assert!(init_py.contains("__version__ = \"0.4.0\""));
     assert!(init_py.contains("\"__version__\""));
     assert!(root().join("python/arvin/py.typed").is_file());
     assert!(root().join("python/arvin/__init__.pyi").is_file());
@@ -1548,15 +1551,16 @@ fn dm26_release_packaging_metadata_and_version_parity() {
         .output()
         .unwrap();
     assert_eq!(ver_out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&ver_out.stdout), "arvin 0.3.0\n");
+    assert_eq!(String::from_utf8_lossy(&ver_out.stdout), "arvin 0.4.0\n");
 
     let changelog = read("CHANGELOG.md");
+    assert!(changelog.contains("## 0.4.0"));
     assert!(changelog.contains("## 0.3.0"));
     assert!(changelog.contains("## 0.2.1"));
     assert!(changelog.contains("## 0.2.0"));
     assert!(changelog.contains("## 0.1.0"));
     let security = read("SECURITY.md");
-    assert!(security.contains("0.3.x"));
+    assert!(security.contains("0.4.x"));
     assert!(security.contains("https://github.com/david-engelmann/arvin/security/advisories/new"));
     assert!(security.contains("GitHub Security Advisories"));
 }
@@ -1644,7 +1648,10 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
         vec![
             "      id-token: write",
             "      id-token: write",
-            "      contents: write"
+            "      contents: write",
+            // Mechanical consequence of obligation DM-30 adding actions/attest-build-provenance to github-release.
+            "      attestations: write",
+            "      id-token: write"
         ]
     );
 
@@ -1697,6 +1704,7 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
                     "x86_64-unknown-linux-gnu",
                     "aarch64-unknown-linux-gnu",
                     "aarch64-apple-darwin",
+                    "x86_64-apple-darwin",
                     "x86_64-pc-windows-msvc",
                 ] {
                     assert!(body.contains(triple), "missing {triple}");
@@ -1740,7 +1748,9 @@ fn dm26_release_workflow_carries_the_fleet_credential_hygiene() {
                     assert!(!body.contains("contents: write"));
                 }
                 if name == "github-release" {
-                    assert!(!body.contains("id-token: write"));
+                    // Mechanical consequence of obligation DM-30: actions/attest-build-provenance requires id-token: write.
+                    assert!(header.lines().any(|l| l == "      attestations: write"));
+                    assert!(header.lines().any(|l| l == "      id-token: write"));
                     assert!(!header.lines().any(|l| l == "    environment: pypi"));
                 } else {
                     assert!(header.lines().any(|l| l == "      id-token: write"));
@@ -1848,9 +1858,10 @@ fn dm29_workspace_scanner_isolation_and_single_binary_root() {
     assert!(root_cargo.contains("\"crates/codepoint_scan\""));
     assert!(root_cargo.contains("[package.metadata.binstall]"));
 
+    // Mechanical consequence of obligation DM-33 advancing codepoint_scan workspace crate version to 0.4.0.
     let scan_cargo = read("crates/codepoint_scan/Cargo.toml");
     assert!(scan_cargo.contains("name = \"codepoint_scan\""));
-    assert!(scan_cargo.contains("version = \"0.3.0\""));
+    assert!(scan_cargo.contains("version = \"0.4.0\""));
     assert!(scan_cargo.contains("publish = false"));
     assert!(!root().join("src/bin/codepoint_scan.rs").exists());
     assert!(root().join("crates/codepoint_scan/src/main.rs").is_file());
@@ -1962,8 +1973,9 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
     std::fs::create_dir_all(&stage_src).unwrap();
     std::fs::create_dir_all(&mirror).unwrap();
 
+    // Mechanical consequence of obligation DM-33 advancing install.sh fixture version tests from 0.3.0 to 0.4.0.
     let fake_bin = stage_src.join("arvin");
-    std::fs::write(&fake_bin, "#!/bin/sh\necho installed-arvin-0.3.0\n").unwrap();
+    std::fs::write(&fake_bin, "#!/bin/sh\necho installed-arvin-0.4.0\n").unwrap();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -1973,7 +1985,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
     std::fs::write(stage_src.join("README.md"), "# arvin\n").unwrap();
 
     let target = "x86_64-unknown-linux-gnu";
-    let archive_name = format!("arvin-v0.3.0-{target}.tar.gz");
+    let archive_name = format!("arvin-v0.4.0-{target}.tar.gz");
     let archive_path = mirror.join(&archive_name);
     let tar_status = Command::new("tar")
         .args(["-czf"])
@@ -2008,7 +2020,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
         .arg(&script)
         .args([
             "--version",
-            "0.3.0",
+            "0.4.0",
             "--target",
             target,
             "--base-url",
@@ -2030,7 +2042,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
     let ran = Command::new(&installed_exe).output().unwrap();
     assert_eq!(
         String::from_utf8_lossy(&ran.stdout),
-        "installed-arvin-0.3.0\n"
+        "installed-arvin-0.4.0\n"
     );
 
     // Tamper with one byte of the archive while keeping SHA256SUMS.txt unchanged:
@@ -2044,7 +2056,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
         .arg(&script)
         .args([
             "--version",
-            "v0.3.0",
+            "v0.4.0",
             "--target",
             target,
             "--base-url",
@@ -2102,7 +2114,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
         .env_remove("CARGO_HOME")
         .args([
             "--version",
-            "v0.3.0",
+            "v0.4.0",
             "--target",
             target,
             "--base-url",
@@ -2154,7 +2166,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
         .arg(&script)
         .args([
             "--version",
-            "v0.3.0",
+            "v0.4.0",
             "--target",
             target,
             "--base-url",

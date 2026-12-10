@@ -75,7 +75,7 @@ Arvin defaults to `jev-1.14.0` and supports five System One provider families ou
 Pass option-shaped helper flags inline with `--judge-arg=--flag` so the CLI parser forwards them directly to the helper process.
 
 ```sh
-TYPESAFE_API_KEY='SYNTHETIC-TEST-VALUE-key' \
+TYPESAFE_API_KEY=$TYPESAFE_API_KEY \
   arvin --state runs.json stage run-42 \
   --judge python3 \
   --judge-arg examples/decision_judge.py \
