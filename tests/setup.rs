@@ -1510,11 +1510,11 @@ fn checkout_steps_all_disable_credentials(workflow_text: &str) -> usize {
 
 #[test]
 fn dm26_release_packaging_metadata_and_version_parity() {
-    // Mechanical consequence of obligation DM-33 advancing package version parity to 0.4.0.
-    assert_eq!(env!("CARGO_PKG_VERSION"), "0.4.0");
+    // Mechanical consequence of v0.4.1 patch release parity advancing arvin to 0.4.1.
+    assert_eq!(env!("CARGO_PKG_VERSION"), "0.4.1");
     let cargo_toml = read("Cargo.toml");
     for required in [
-        "version = \"0.4.0\"",
+        "version = \"0.4.1\"",
         "rust-version = \"1.91\"",
         "default-run = \"arvin\"",
         "readme = \"README.md\"",
@@ -1532,17 +1532,17 @@ fn dm26_release_packaging_metadata_and_version_parity() {
         assert!(cargo_toml.contains(required), "missing {required}");
     }
     let bind_cargo = read("bindings/Cargo.toml");
-    assert!(bind_cargo.contains("version = \"0.4.0\""));
+    assert!(bind_cargo.contains("version = \"0.4.1\""));
     assert!(bind_cargo.contains("publish = false"));
     assert!(!root().join("bindings/pyproject.toml").exists());
     let pyproject = read("pyproject.toml");
-    assert!(pyproject.contains("version = \"0.4.0\""));
+    assert!(pyproject.contains("version = \"0.4.1\""));
     assert!(pyproject.contains("readme = \"README.md\""));
     assert!(pyproject.contains("manifest-path = \"bindings/Cargo.toml\""));
     assert!(pyproject.contains("python-source = \"python\""));
     assert!(pyproject.contains("[project.urls]"));
     let init_py = read("python/arvin/__init__.py");
-    assert!(init_py.contains("__version__ = \"0.4.0\""));
+    assert!(init_py.contains("__version__ = \"0.4.1\""));
     assert!(init_py.contains("\"__version__\""));
     assert!(root().join("python/arvin/py.typed").is_file());
     assert!(root().join("python/arvin/__init__.pyi").is_file());
@@ -1552,9 +1552,10 @@ fn dm26_release_packaging_metadata_and_version_parity() {
         .output()
         .unwrap();
     assert_eq!(ver_out.status.code(), Some(0));
-    assert_eq!(String::from_utf8_lossy(&ver_out.stdout), "arvin 0.4.0\n");
+    assert_eq!(String::from_utf8_lossy(&ver_out.stdout), "arvin 0.4.1\n");
 
     let changelog = read("CHANGELOG.md");
+    assert!(changelog.contains("## 0.4.1"));
     assert!(changelog.contains("## 0.4.0"));
     assert!(changelog.contains("## 0.3.0"));
     assert!(changelog.contains("## 0.2.1"));
@@ -1859,10 +1860,10 @@ fn dm29_workspace_scanner_isolation_and_single_binary_root() {
     assert!(root_cargo.contains("\"crates/codepoint_scan\""));
     assert!(root_cargo.contains("[package.metadata.binstall]"));
 
-    // Mechanical consequence of obligation DM-33 advancing codepoint_scan workspace crate version to 0.4.0.
+    // Mechanical consequence of v0.4.1 patch release parity advancing codepoint_scan to 0.4.1.
     let scan_cargo = read("crates/codepoint_scan/Cargo.toml");
     assert!(scan_cargo.contains("name = \"codepoint_scan\""));
-    assert!(scan_cargo.contains("version = \"0.4.0\""));
+    assert!(scan_cargo.contains("version = \"0.4.1\""));
     assert!(scan_cargo.contains("publish = false"));
     assert!(!root().join("src/bin/codepoint_scan.rs").exists());
     assert!(root().join("crates/codepoint_scan/src/main.rs").is_file());
@@ -1974,9 +1975,9 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
     std::fs::create_dir_all(&stage_src).unwrap();
     std::fs::create_dir_all(&mirror).unwrap();
 
-    // Mechanical consequence of obligation DM-33 advancing install.sh fixture version tests from 0.3.0 to 0.4.0.
+    // Mechanical consequence of v0.4.1 patch release parity advancing install.sh fixture version to 0.4.1.
     let fake_bin = stage_src.join("arvin");
-    std::fs::write(&fake_bin, "#!/bin/sh\necho installed-arvin-0.4.0\n").unwrap();
+    std::fs::write(&fake_bin, "#!/bin/sh\necho installed-arvin-0.4.1\n").unwrap();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -1986,7 +1987,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
     std::fs::write(stage_src.join("README.md"), "# arvin\n").unwrap();
 
     let target = "x86_64-unknown-linux-gnu";
-    let archive_name = format!("arvin-v0.4.0-{target}.tar.gz");
+    let archive_name = format!("arvin-v0.4.1-{target}.tar.gz");
     let archive_path = mirror.join(&archive_name);
     let tar_status = Command::new("tar")
         .args(["-czf"])
@@ -2021,7 +2022,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
         .arg(&script)
         .args([
             "--version",
-            "0.4.0",
+            "0.4.1",
             "--target",
             target,
             "--base-url",
@@ -2043,7 +2044,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
     let ran = Command::new(&installed_exe).output().unwrap();
     assert_eq!(
         String::from_utf8_lossy(&ran.stdout),
-        "installed-arvin-0.4.0\n"
+        "installed-arvin-0.4.1\n"
     );
 
     // Tamper with one byte of the archive while keeping SHA256SUMS.txt unchanged:
@@ -2057,7 +2058,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
         .arg(&script)
         .args([
             "--version",
-            "v0.4.0",
+            "v0.4.1",
             "--target",
             target,
             "--base-url",
@@ -2115,7 +2116,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
         .env_remove("CARGO_HOME")
         .args([
             "--version",
-            "v0.4.0",
+            "v0.4.1",
             "--target",
             target,
             "--base-url",
@@ -2167,7 +2168,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
         .arg(&script)
         .args([
             "--version",
-            "v0.4.0",
+            "v0.4.1",
             "--target",
             target,
             "--base-url",

@@ -2,6 +2,11 @@
 
 All notable changes to arvin are recorded in this file.
 
+## 0.4.1 on 2026-12-10
+
+- Published the Homebrew formula tap under `david-engelmann/homebrew-tap` and wired `.github/workflows/homebrew-tap.yml` to update `Formula/arvin.rb` automatically on release publication.
+- Switched Linux release binaries to `cargo-zigbuild` targeting GNU libc `2.28` (`debian:12`, `rockylinux:9`, `amazonlinux:2023`, and `ubuntu:22.04`), added `.claude-plugin/marketplace.json` passing `claude plugin validate .` cleanly, added `SHA256SUMS.txt` hashing for Python wheels and sdist alongside binary archives, added OpenGraph social metadata to the handbook and the host TLS note in `SECURITY.md`, noted `deadman-state/1` format stability in `README.md`, and replaced the 12 s wall-clock stage test in `tests/arvin.rs` with a deterministic operation counter.
+
 ## 0.4.0 on 2026-12-09
 
 - Added root `deny.toml`, `.codexignore`, `.github/dependabot.yml`, Node-24 SHA-pinned CI and release workflows with SLSA build provenance, `x86_64-apple-darwin` release tarballs, Windows `install.ps1`, Homebrew formula `packaging/homebrew/arvin.rb`, and synthetic benchmark `examples/bench.rs` under `DM-30`.

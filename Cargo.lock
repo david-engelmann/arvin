@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "arvin"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "fs2",
  "getrandom",
@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "arvin-bindings"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "arvin",
  "pyo3",
@@ -21,7 +21,7 @@ dependencies = [
 
 [[package]]
 name = "arvin-playground"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "arvin",
  "wasm-bindgen",
@@ -50,7 +50,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "codepoint_scan"
-version = "0.4.0"
+version = "0.4.1"
 
 [[package]]
 name = "cpufeatures"

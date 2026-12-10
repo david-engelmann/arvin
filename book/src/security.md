@@ -5,8 +5,8 @@
 Every GitHub Release publishes `SHA256SUMS.txt`, per-archive `.sha256` files, and GitHub build provenance attestations (`actions/attest-build-provenance`). Both `install.sh` (POSIX) and `install.ps1` (Windows) verify archive `SHA-256` digests before unpacking and atomically replacing binaries.
 
 ```sh
-curl -fsSLO https://github.com/david-engelmann/arvin/releases/download/v0.4.0/arvin-v0.4.0-x86_64-unknown-linux-gnu.tar.gz
-curl -fsSLO https://github.com/david-engelmann/arvin/releases/download/v0.4.0/SHA256SUMS.txt
+curl -fsSLO https://github.com/david-engelmann/arvin/releases/download/v0.4.1/arvin-v0.4.1-x86_64-unknown-linux-gnu.tar.gz
+curl -fsSLO https://github.com/david-engelmann/arvin/releases/download/v0.4.1/SHA256SUMS.txt
 sha256sum -c --ignore-missing SHA256SUMS.txt
 ```
 

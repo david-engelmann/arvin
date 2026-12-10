@@ -243,14 +243,14 @@ fn readme_install_and_guides_sections_are_verified() {
     // manylinux_2_35 from the runners' glibc, and the hosted build's tag
     // is set inside the maturin-action build environment, and the
     // published asset name governs.
-    // Mechanical consequence of obligation DM-33 advancing v0.4.0 release references and media visuals.
+    // Mechanical consequence of v0.4.1 patch release parity.
     for required in [
         "cargo install arvin",
         "pip install arvin",
         "cargo binstall arvin",
-        "https://github.com/david-engelmann/arvin/releases/tag/v0.4.0",
-        "arvin-v0.4.0-x86_64-unknown-linux-gnu.tar.gz",
-        "arvin-0.4.0-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "https://github.com/david-engelmann/arvin/releases/tag/v0.4.1",
+        "arvin-v0.4.1-x86_64-unknown-linux-gnu.tar.gz",
+        "arvin-0.4.1-cp39-abi3-manylinux_2_34_x86_64.whl",
         "install.sh",
         "install.ps1",
         "cargo install --path .",
@@ -362,10 +362,10 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
             "{rel} missing light theme rule"
         );
     }
-    // Mechanical consequence of obligation DM-33 advancing hero.svg version badge to v0.4.0.
+    // Mechanical consequence of v0.4.1 patch release parity.
     let hero_svg = std::fs::read_to_string(repo_root().join("docs/assets/hero.svg")).unwrap();
     assert!(
-        hero_svg.contains(">v0.4.0</text>")
+        hero_svg.contains(">v0.4.1</text>")
             && !hero_svg.contains("v0.3.")
             && !hero_svg.contains("v0.2.")
     );
@@ -393,8 +393,8 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
         "portability.yml/badge.svg",
         "crates.io/crates/arvin",
         "docs.rs/arvin",
-        // Mechanical consequence of obligation DM-33 advancing release tag references to v0.4.0.
-        "releases/tag/v0.4.0",
+        // Mechanical consequence of v0.4.1 patch release parity.
+        "releases/tag/v0.4.1",
         "license-MIT-blue.svg",
         "[Install](#install)",
         "[Quickstart](#quickstart)",
@@ -691,8 +691,8 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
                 "name: Bug report",
                 "SECURITY.md",
                 "arvin --version",
-                // Mechanical consequence of obligation DM-33 advancing bug_report.yml placeholder to arvin 0.4.0.
-                "placeholder: \"arvin 0.4.0\"",
+                // Mechanical consequence of v0.4.1 patch release parity.
+                "placeholder: \"arvin 0.4.1\"",
             ][..],
         ),
         (

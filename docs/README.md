@@ -13,7 +13,7 @@ This directory holds the operator guide, dark and light adaptive brand diagrams,
 
 ## Visual assets
 
-- [media/arvin-lockup-dark.svg](media/arvin-lockup-dark.svg) and [media/arvin-lockup-light.svg](media/arvin-lockup-light.svg), deterministic v0.4.0 header lockups.
+- [media/arvin-lockup-dark.svg](media/arvin-lockup-dark.svg) and [media/arvin-lockup-light.svg](media/arvin-lockup-light.svg), deterministic v0.4.1 header lockups.
 - [media/how-it-works-dark.svg](media/how-it-works-dark.svg) and [media/how-it-works-light.svg](media/how-it-works-light.svg), deterministic evaluation lifecycle diagrams.
 - [media/ladder-hysteresis-dark.svg](media/ladder-hysteresis-dark.svg) and [media/ladder-hysteresis-light.svg](media/ladder-hysteresis-light.svg), six-rung ladder and hysteresis diagrams.
 - [media/safety-stack-dark.svg](media/safety-stack-dark.svg) and [media/safety-stack-light.svg](media/safety-stack-light.svg), four-tool runtime stack composition alongside `ironpost`, `nightlatch`, and `mayflybox`.

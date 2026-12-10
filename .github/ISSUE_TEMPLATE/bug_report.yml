@@ -12,7 +12,7 @@ body:
     attributes:
       label: "Arvin version or commit SHA"
       description: Output of `arvin --version` or the exact git commit SHA
-      placeholder: "arvin 0.4.0"
+      placeholder: "arvin 0.4.1"
     validations:
       required: true
   - type: input

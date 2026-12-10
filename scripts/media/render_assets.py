@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS_MEDIA = REPO_ROOT / "docs" / "media"
 DOCS_ASSETS = REPO_ROOT / "docs" / "assets"
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 VERSION_TAG = f"v{VERSION}"
 
 THEMES = {
@@ -442,7 +442,7 @@ def build_real_demo_cast(binary: Path, scratch: Path) -> Path:
             emit(ch, 0.022)
         emit("\r\n", 0.14)
 
-    emit("\x1b[2J\x1b[H\x1b[1;33m# arvin v0.4.0 | staged kill switch for agent runs\x1b[0m\r\n\r\n", 0.1)
+    emit("\x1b[2J\x1b[H\x1b[1;33m# arvin v0.4.1 | staged kill switch for agent runs\x1b[0m\r\n\r\n", 0.1)
 
     type_cmd("arvin --version")
     emit(f"\x1b[1;32m{ver_out}\x1b[0m\r\n\r\n", 0.45)
@@ -474,7 +474,7 @@ def build_real_demo_cast(binary: Path, scratch: Path) -> Path:
     emit("\r\n", 1.5)
 
     cast_path = scratch / "demo.cast"
-    header = json.dumps({"version": 2, "width": 100, "height": 24, "title": "arvin v0.4.0"})
+    header = json.dumps({"version": 2, "width": 100, "height": 24, "title": "arvin v0.4.1"})
     lines = [header, *(json.dumps(ev) for ev in events)]
     cast_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return cast_path

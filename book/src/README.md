@@ -1,6 +1,6 @@
 # Arvin Operator Handbook
 
-Arvin (`v0.4.0`) is the deterministic staged kill switch for autonomous agent runs, shipped as a standalone Rust crate, a single-binary CLI, an `abi3` Python binding, a read-only MCP stdio server, and a browser [WebAssembly Playground](https://david-engelmann.github.io/arvin/playground/).
+Arvin (`v0.4.1`) is the deterministic staged kill switch for autonomous agent runs, shipped as a standalone Rust crate, a single-binary CLI, an `abi3` Python binding, a read-only MCP stdio server, and a browser [WebAssembly Playground](https://david-engelmann.github.io/arvin/playground/).
 
 A host registers each agent run in one `deadman-state/1` file, posts verifiable progress proofs and spend reports as work advances, and polls the evaluated stage before granting tools, budget, or execution.
 
@@ -11,13 +11,13 @@ cargo install arvin
 pip install arvin
 cargo binstall arvin
 brew install david-engelmann/tap/arvin
-curl -fsSL https://raw.githubusercontent.com/david-engelmann/arvin/v0.4.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/david-engelmann/arvin/v0.4.1/install.sh | sh
 ```
 
 Windows PowerShell installation
 
 ```powershell
-irm https://raw.githubusercontent.com/david-engelmann/arvin/v0.4.0/install.ps1 | iex
+irm https://raw.githubusercontent.com/david-engelmann/arvin/v0.4.1/install.ps1 | iex
 ```
 
 ## Handbook map
