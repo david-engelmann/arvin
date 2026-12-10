@@ -107,55 +107,46 @@ pub fn sample_provider_payload(model: &str, vignette: &str) -> String {
     value_to_json(&judge_payload_value(model, vignette))
 }
 
+fn json_error(message: impl Into<String>) -> String {
+    value_to_json(&Value::Object(vec![
+        ("ok".to_string(), Value::Bool(false)),
+        ("error".to_string(), Value::Str(message.into())),
+    ]))
+}
+
+fn resolve_provider(provider: &str) -> Result<Option<DecisionProvider>, String> {
+    let trimmed = provider.trim();
+    if trimmed.is_empty() {
+        Ok(None)
+    } else {
+        DecisionProvider::from_name(trimmed)
+            .map(Some)
+            .ok_or_else(|| format!("unknown provider {trimmed}"))
+    }
+}
+
 /// Translate canonical DM-21 request payload JSON into the provider wire request.
 #[wasm_bindgen]
 pub fn provider_format(payload_json: &str, provider: &str) -> String {
-    let resolved = if provider.trim().is_empty() {
-        None
-    } else {
-        match DecisionProvider::from_name(provider.trim()) {
-            Some(p) => Some(p),
-            None => {
-                return value_to_json(&Value::Object(vec![
-                    ("ok".to_string(), Value::Bool(false)),
-                    (
-                        "error".to_string(),
-                        Value::Str(format!("unknown provider {}", provider.trim())),
-                    ),
-                ]));
-            }
-        }
+    let resolved = match resolve_provider(provider) {
+        Ok(p) => p,
+        Err(msg) => return json_error(msg),
     };
     match format_provider_request(payload_json, resolved) {
         Ok(wire) => value_to_json(&Value::Object(vec![
             ("ok".to_string(), Value::Bool(true)),
             ("wire".to_string(), Value::Str(wire)),
         ])),
-        Err(err) => value_to_json(&Value::Object(vec![
-            ("ok".to_string(), Value::Bool(false)),
-            ("error".to_string(), Value::Str(err.message().to_string())),
-        ])),
+        Err(err) => json_error(err.message()),
     }
 }
 
 /// Normalize a raw provider wire reply into canonical DM-21 reply JSON.
 #[wasm_bindgen]
 pub fn provider_normalize(raw_reply: &str, provider: &str, model: &str) -> String {
-    let resolved = if provider.trim().is_empty() {
-        None
-    } else {
-        match DecisionProvider::from_name(provider.trim()) {
-            Some(p) => Some(p),
-            None => {
-                return value_to_json(&Value::Object(vec![
-                    ("ok".to_string(), Value::Bool(false)),
-                    (
-                        "error".to_string(),
-                        Value::Str(format!("unknown provider {}", provider.trim())),
-                    ),
-                ]));
-            }
-        }
+    let resolved = match resolve_provider(provider) {
+        Ok(p) => p,
+        Err(msg) => return json_error(msg),
     };
     let model_opt = if model.trim().is_empty() {
         None
@@ -167,10 +158,7 @@ pub fn provider_normalize(raw_reply: &str, provider: &str, model: &str) -> Strin
             ("ok".to_string(), Value::Bool(true)),
             ("canonical".to_string(), Value::Str(canonical)),
         ])),
-        Err(err) => value_to_json(&Value::Object(vec![
-            ("ok".to_string(), Value::Bool(false)),
-            ("error".to_string(), Value::Str(err.message().to_string())),
-        ])),
+        Err(err) => json_error(err.message()),
     }
 }
 
@@ -207,6 +195,28 @@ mod tests {
         );
         assert!(sim.contains("\"ok\": true"), "{sim}");
         assert!(sim.contains("\"vignette\""), "{sim}");
+        let start = sim.find("\"canonical_state\": \"").unwrap() + "\"canonical_state\": \"".len();
+        let mut canonical = String::new();
+        let mut chars = sim[start..].chars();
+        while let Some(c) = chars.next() {
+            if c == '"' {
+                break;
+            }
+            if c == '\\' {
+                match chars.next().unwrap() {
+                    'n' => canonical.push('\n'),
+                    'r' => canonical.push('\r'),
+                    't' => canonical.push('\t'),
+                    '\\' => canonical.push('\\'),
+                    '"' => canonical.push('"'),
+                    other => canonical.push(other),
+                }
+            } else {
+                canonical.push(c);
+            }
+        }
+        let reval = validate_state(&canonical);
+        assert!(reval.contains("\"valid\": true"), "{reval}");
     }
 
     #[test]

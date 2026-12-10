@@ -127,20 +127,14 @@ fn rpc_error(id: Value, code: i64, message: &str) -> Value {
 }
 
 fn valid_id(v: &Value) -> bool {
-    matches!(
-        v,
-        Value::Null
-            | Value::Bool(_)
-            | Value::Int(_)
-            | Value::BigInt(_)
-            | Value::Float(_)
-            | Value::Str(_)
-    )
+    match v {
+        Value::Null | Value::Int(_) | Value::BigInt(_) | Value::Str(_) => true,
+        Value::Float(f) => f.is_finite(),
+        _ => false,
+    }
 }
 
-fn field<'a>(pairs: &'a [(String, Value)], name: &str) -> Option<&'a Value> {
-    pairs.iter().find(|(k, _)| k == name).map(|(_, v)| v)
-}
+use crate::join::field_opt as field;
 
 fn reject_unknown_keys(
     pairs: &[(String, Value)],

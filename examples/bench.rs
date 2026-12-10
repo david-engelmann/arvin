@@ -3,7 +3,7 @@
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use arvin::inspect::value_to_json;
+use arvin::inspect::{simulate_stage_json, value_to_json};
 use arvin::{
     detect_provider, explain_state_bytes, format_provider_request, judge_payload_value,
     normalize_provider_reply, validate_state_bytes,
@@ -105,6 +105,15 @@ fn main() {
         )
         .unwrap();
         black_box(rep);
+    });
+    bench("simulate_stage_json + vignette", 2000, || {
+        let sim = simulate_stage_json(
+            black_box(&single_state),
+            black_box("synthetic-run-0000"),
+            black_box("2031-05-04T12:04:15+00:00"),
+            Some("SYNTHETIC-TEST-VALUE-context"),
+        );
+        black_box(sim);
     });
     bench("detect_provider + openai codec", 5000, || {
         let p = detect_provider(black_box("gpt-6-luna"));

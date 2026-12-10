@@ -26,7 +26,7 @@
     "capabilities": ["Read"],
     "websiteURL": "https://david-engelmann.github.io/arvin/",
     "privacyPolicyURL": "https://david-engelmann.github.io/arvin/security.html",
-    "termsOfServiceURL": "https://david-engelmann.github.io/arvin/security.html#operational-boundaries",
+    "termsOfServiceURL": "https://david-engelmann.github.io/arvin/security.html#threat-boundaries-and-disclosure",
     "defaultPrompt": [
       "Validate a deadman-state/1 state file and explain any corruption",
       "Inspect run summaries or explain why a run moved to warn, throttle, cut tools, cut budget, or kill",

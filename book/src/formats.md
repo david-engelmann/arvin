@@ -10,4 +10,4 @@ Each record carries `seq` (`1..N` with zero gaps), `kind` (`registered`, `proof`
 
 ## Validation boundaries
 
-Strict JSON parsing rejects duplicate object keys at every nesting depth, non-finite numbers, invalid UTF-8 escapes, integers wider than 4,300 decimal digits, and nesting deeper than 256 levels. Document validation verifies chronological record invariants and log tail parity with stored `stage` and `spend_total`.
+Strict JSON parsing rejects duplicate object keys at every nesting depth, integers wider than 4,300 decimal digits, and nesting deeper than 256 levels. Document validation verifies chronological record invariants (including the DM-19 step-down reference floor), non-finite number exclusion in state and provider payloads, normalized UTF-16 surrogates, and log tail parity with stored `stage` and `spend_total`.

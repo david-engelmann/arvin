@@ -1664,6 +1664,7 @@ def test_dm26_version_and_pep561_type_stubs(tmp_path):
         ),
         "log": (["state", "run"], "list[dict[str, Any]]"),
         "runs": (["state"], "list[dict[str, Any]]"),
+        # Mechanical consequence of obligation DM-31 exporting validate_state and explain_state in Python type stubs.
         "validate_state": (["state"], "dict[str, Any]"),
         "explain_state": (["state", "run", "now"], "dict[str, Any]"),
         "detect_provider": (["model"], "str"),
@@ -1718,7 +1719,37 @@ def test_dm31_validate_and_explain_state_readonly_python(tmp_path):
     assert explained["projected_action"] == "rise"
     assert explained["reasons"] == ["missed proofs"]
     assert explained["missed_proofs"] == 2
+    assert explained["missed_proof_warrant"] == "throttle"
     assert explained["stale"] is False
+
+    # Corrupt duplicate-key JSON must raise CorruptError on both read-only helpers.
+    dup_state = tmp_path / "dup.json"
+    dup_state.write_text(
+        '{"format":"deadman-state/1","format":"deadman-state/1","runs":[]}',
+        encoding="utf-8",
+    )
+    with pytest.raises(arvin.CorruptError):
+        arvin.validate_state(dup_state)
+    with pytest.raises(arvin.CorruptError):
+        arvin.explain_state(dup_state, "run-a", T0)
+
+    # Calling validate_state or explain_state re-entrantly on the same locked state must raise FailureError.
+    arvin.stage(state, "run-a", "2031-05-04T12:02:30+00:00")
+
+    def reentrant_transport(_payload):
+        with pytest.raises(arvin.FailureError, match="re-entered"):
+            arvin.validate_state(state)
+        with pytest.raises(arvin.FailureError, match="re-entered"):
+            arvin.explain_state(state, "run-a", T0)
+        return '{"model":"gpt-6-luna","choice":{"label":"de-escalate","confidence":0.95}}'
+
+    arvin.stage_with_model(
+        state,
+        "run-a",
+        "2031-05-04T12:02:35+00:00",
+        judge_model="gpt-6-luna",
+        transport=reentrant_transport,
+    )
 
     # Symlinked state path must be refused read-only without reading target.
     if hasattr(os, "symlink"):

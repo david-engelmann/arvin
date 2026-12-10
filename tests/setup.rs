@@ -1858,6 +1858,7 @@ fn dm29_workspace_scanner_isolation_and_single_binary_root() {
     assert!(root_cargo.contains("\"crates/codepoint_scan\""));
     assert!(root_cargo.contains("[package.metadata.binstall]"));
 
+    // Mechanical consequence of obligation DM-33 advancing codepoint_scan workspace crate version to 0.4.0.
     let scan_cargo = read("crates/codepoint_scan/Cargo.toml");
     assert!(scan_cargo.contains("name = \"codepoint_scan\""));
     assert!(scan_cargo.contains("version = \"0.4.0\""));
@@ -1972,6 +1973,7 @@ fn dm29_install_sh_verifies_sha256_and_refuses_tampered_archives() {
     std::fs::create_dir_all(&stage_src).unwrap();
     std::fs::create_dir_all(&mirror).unwrap();
 
+    // Mechanical consequence of obligation DM-33 advancing install.sh fixture version tests from 0.3.0 to 0.4.0.
     let fake_bin = stage_src.join("arvin");
     std::fs::write(&fake_bin, "#!/bin/sh\necho installed-arvin-0.4.0\n").unwrap();
     #[cfg(unix)]

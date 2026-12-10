@@ -10,10 +10,10 @@ use crate::join::{empty_document, missed_warrant_index, validate_document, Docum
 use crate::reader::{parse_document, ParseFailure};
 use crate::transport::judge_payload;
 use crate::validate::{run_id_text, validate_name};
-use crate::value::{corrupt, py_repr_str, Error, Result, Value};
+use crate::value::{corrupt, py_repr_str, Error, JsonInt, Result, Value};
 use crate::vignette::render_vignette;
 use crate::writer::{dump_value, json_int_value, write_document};
-use crate::{FORMAT_NAME, MODEL_NAME, STAGES};
+use crate::{FORMAT_NAME, HOST_CONTEXT_MAX, MODEL_NAME, STAGES};
 
 /// Non-mutating run summary projected from a validated `deadman-state/1` document.
 #[derive(Clone, Debug, PartialEq)]
@@ -78,6 +78,8 @@ pub struct ExplainReport {
     pub reasons: Vec<String>,
     /// Whole missed proof intervals at `now` (`0` when deadline-exact or earlier).
     pub missed_proofs: String,
+    /// Stage warranted by missed proof count alone at `now`.
+    pub missed_proof_warrant: String,
     /// Proof interval in whole seconds.
     pub proof_interval_seconds: Value,
     /// Missed proof limit that warrants `kill`.
@@ -210,6 +212,9 @@ pub fn explain_state_bytes(bytes: &[u8], run_id: &str, now_text: &str) -> Result
         (proj, action, seat)
     };
 
+    let missed_str = missed.to_string();
+    let missed_proof_warrant = missed_proofs_warrant_stage(&missed_str, run.missed_proof_limit);
+
     Ok(ExplainReport {
         run: target,
         now: format_instant(&now)?,
@@ -219,7 +224,8 @@ pub fn explain_state_bytes(bytes: &[u8], run_id: &str, now_text: &str) -> Result
         projected_stage,
         projected_action,
         reasons,
-        missed_proofs: missed.to_string(),
+        missed_proofs: missed_str,
+        missed_proof_warrant,
         proof_interval_seconds: json_int_value(&run.proof_interval_seconds),
         missed_proof_limit: run.missed_proof_limit,
         spend_total: run.spend_total,
@@ -307,8 +313,7 @@ pub fn explain_report_to_value(report: &ExplainReport) -> Value {
         Ok(n) => Value::Int(n),
         Err(_) => Value::BigInt(report.missed_proofs.clone()),
     };
-    let missed_warrant =
-        missed_proofs_warrant_stage(&report.missed_proofs, report.missed_proof_limit);
+    let missed_warrant = report.missed_proof_warrant.clone();
     Value::Object(vec![
         ("run".to_string(), Value::Str(report.run.clone())),
         ("now".to_string(), Value::Str(report.now.clone())),
@@ -391,7 +396,7 @@ pub fn explain_report_to_value(report: &ExplainReport) -> Value {
     ])
 }
 
-fn missed_proofs_warrant_stage(missed_text: &str, limit: i64) -> String {
+pub(crate) fn missed_proofs_warrant_stage(missed_text: &str, limit: i64) -> String {
     let missed = missed_text.parse::<i128>().unwrap_or(i128::MAX);
     STAGES[missed_warrant_index(missed, limit)].to_string()
 }
@@ -511,6 +516,13 @@ pub fn simulate_stage_json(
         });
         let (warranted_idx, reason_strs) = warrant(run, &now)?;
         let missed = missed_proofs(run, &now)?;
+        if let Some(ctx) = host_context {
+            if ctx.chars().count() > HOST_CONTEXT_MAX {
+                return Err(Error::InvalidRequest(format!(
+                    "the host context stands past the bound of {HOST_CONTEXT_MAX} characters"
+                )));
+            }
+        }
         let (vignette_text, payload_preview, preview_fields) = match seat {
             Some(ref s) => {
                 let text = render_vignette(
@@ -528,12 +540,44 @@ pub fn simulate_stage_json(
             }
             None => (None, None, None),
         };
-        if !run.killed && report.projected_action == "streak-increment" {
-            run.clear_streak = run.clear_streak.add_one();
-        } else if !run.killed && report.projected_action != "stale-hold" {
-            run.stage = report.projected_stage.clone();
-            if run.stage == "kill" {
-                run.killed = true;
+        if !run.killed {
+            match report.projected_action.as_str() {
+                "streak-increment" => {
+                    run.clear_streak = run.clear_streak.add_one();
+                    run.streak_ancestry = false;
+                }
+                "stale-hold" => {
+                    run.clear_streak = JsonInt::Small(0);
+                    run.streak_ancestry = false;
+                }
+                "hold" => {
+                    run.clear_streak = JsonInt::Small(0);
+                    run.streak_ancestry = false;
+                }
+                "rise" | "step-down" => {
+                    run.clear_streak = JsonInt::Small(0);
+                    run.streak_ancestry = false;
+                    run.stage = report.projected_stage.clone();
+                    if run.stage == "kill" {
+                        run.killed = true;
+                    }
+                    let next_seq = run.log.last().map(|r| r.seq + 1).unwrap_or(1);
+                    run.log.push(Record {
+                        seq: next_seq,
+                        kind: "stage".to_string(),
+                        at: report.now.clone(),
+                        instant: now,
+                        stage: run.stage.clone(),
+                        reasons: reason_strs.iter().map(|s| (*s).to_string()).collect(),
+                        model_name: None,
+                        model_verdict: None,
+                        model_confidence: None,
+                        model_score: None,
+                        fallback_taken: None,
+                        model_ancestry: None,
+                    });
+                }
+                _ => {}
             }
         }
         let log_values: Vec<Value> = run.log.iter().map(record_to_value).collect();
@@ -686,6 +730,16 @@ pub fn read_regular_checked(path: &std::path::Path) -> Result<Vec<u8>> {
             "the state path {} is not a regular file",
             py_repr_str(&path.to_string_lossy())
         )));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if sym.dev() != meta.dev() || sym.ino() != meta.ino() {
+            return Err(Error::Refusal(format!(
+                "the state path {} changed while opening",
+                py_repr_str(&path.to_string_lossy())
+            )));
+        }
     }
     if meta.len() > MAX_STATE_BYTES {
         return Err(Error::Corrupt(

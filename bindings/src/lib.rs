@@ -1187,6 +1187,7 @@ fn explain_dict(py: Python<'_>, report: &ExplainReport) -> PyResult<Py<PyDict>> 
         Err(_) => Value::BigInt(report.missed_proofs.clone()),
     };
     dict.set_item("missed_proofs", value_to_py(py, &missed_val)?)?;
+    dict.set_item("missed_proof_warrant", &report.missed_proof_warrant)?;
     dict.set_item(
         "proof_interval_seconds",
         value_to_py(py, &report.proof_interval_seconds)?,

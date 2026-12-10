@@ -36,6 +36,10 @@ fn find_python() -> &'static str {
     panic!("python3 or python interpreter not found on PATH");
 }
 
+fn json_string_literal(raw: &str) -> String {
+    arvin::inspect::value_to_json(&arvin::Value::Str(raw.to_string()))
+}
+
 #[test]
 fn dm30_supply_chain_and_workflows_are_pinned_and_complete() {
     let deny = read("deny.toml");
@@ -43,6 +47,11 @@ fn dm30_supply_chain_and_workflows_are_pinned_and_complete() {
     assert!(deny.contains("wildcards = \"deny\""));
     assert!(deny.contains("unknown-registry = \"deny\""));
     assert!(deny.contains("unknown-git = \"deny\""));
+    assert!(deny.contains("[licenses]") && deny.contains("allow = ["));
+
+    let req_lock = read("requirements.lock");
+    assert!(req_lock.contains("maturin=="), "{req_lock}");
+    assert!(req_lock.contains("pytest=="), "{req_lock}");
 
     let ignore = read(".codexignore");
     assert!(ignore.contains("target/"));
@@ -63,6 +72,14 @@ fn dm30_supply_chain_and_workflows_are_pinned_and_complete() {
     let docs = read(".github/workflows/docs.yml");
     assert!(docs.contains("wasm-pack build playground --target web"));
     assert!(docs.contains("410101009739b9d01c7d5affaaad6e9c9a24b4cba6791a4805db8e89b9bf7af2"));
+
+    let portability = read(".github/workflows/portability.yml");
+    assert!(portability.contains("permissions:\n  contents: read"));
+    assert!(portability.contains("persist-credentials: false"));
+
+    let release = read(".github/workflows/release.yml");
+    assert!(release
+        .contains("actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8"));
 
     for rel in [
         ".github/workflows/ci.yml",
@@ -132,6 +149,7 @@ fn dm30_installers_homebrew_and_bench_are_valid() {
     );
     let out = String::from_utf8_lossy(&bench.stdout);
     assert!(out.contains("validate_state_bytes (1 run)"));
+    assert!(out.contains("simulate_stage_json + vignette"));
     assert!(out.contains("detect_provider + openai codec"));
 }
 
@@ -142,13 +160,19 @@ fn dm31_validate_and_explain_cli_are_readonly_and_strict() {
     let missing = dir.join("missing.json");
     let missing_lock = dir.join("missing.json.lock");
 
-    // Top-level validate on missing path must fail at exit 1 and create no .lock file.
+    // Top-level validate and explain on missing path must fail at exit 1 and create no .lock file.
     let miss_val = Command::new(env!("CARGO_BIN_EXE_arvin"))
         .args(["validate", missing.to_str().unwrap()])
         .output()
         .unwrap();
     assert_eq!(miss_val.status.code(), Some(1));
     assert!(!missing_lock.exists(), "validate created a companion .lock");
+    let miss_exp = Command::new(env!("CARGO_BIN_EXE_arvin"))
+        .args(["explain", missing.to_str().unwrap(), "agent-01"])
+        .output()
+        .unwrap();
+    assert_eq!(miss_exp.status.code(), Some(1));
+    assert!(!missing_lock.exists(), "explain created a companion .lock");
 
     // Register a run via normal Switch CLI, then inspect read-only.
     let reg = Command::new(env!("CARGO_BIN_EXE_arvin"))
@@ -222,7 +246,32 @@ fn dm31_validate_and_explain_cli_are_readonly_and_strict() {
         "explain must not mutate state"
     );
 
-    // Corrupt duplicate-key document must fail validation at exit 1.
+    // --state flag form of explain works with optional positional instant and no --now flag.
+    let flag_explain = Command::new(env!("CARGO_BIN_EXE_arvin"))
+        .args([
+            "--state",
+            state.to_str().unwrap(),
+            "explain",
+            "agent-01",
+            "2099-01-01T00:00:00+00:00",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(flag_explain.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&flag_explain.stdout).contains("\"projected_stage\": \"kill\""));
+    let now_flag_refused = Command::new(env!("CARGO_BIN_EXE_arvin"))
+        .args([
+            "explain",
+            "--now",
+            "2099-01-01T00:00:00+00:00",
+            state.to_str().unwrap(),
+            "agent-01",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(now_flag_refused.status.code(), Some(2));
+
+    // Corrupt duplicate-key document must fail validation and explain at exit 1.
     let dup = dir.join("dup.json");
     std::fs::write(
         &dup,
@@ -235,6 +284,11 @@ fn dm31_validate_and_explain_cli_are_readonly_and_strict() {
         .unwrap();
     assert_eq!(dup_out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&dup_out.stderr).contains("twice"));
+    let dup_exp = Command::new(env!("CARGO_BIN_EXE_arvin"))
+        .args(["explain", dup.to_str().unwrap(), "agent-01"])
+        .output()
+        .unwrap();
+    assert_eq!(dup_exp.status.code(), Some(1));
 
     // Symlink state paths must be refused for read-only inspection.
     #[cfg(unix)]
@@ -247,7 +301,44 @@ fn dm31_validate_and_explain_cli_are_readonly_and_strict() {
             .unwrap();
         assert_eq!(sym_out.status.code(), Some(1));
         assert!(String::from_utf8_lossy(&sym_out.stderr).contains("symbolic link"));
+        let sym_exp = Command::new(env!("CARGO_BIN_EXE_arvin"))
+            .args(["explain", link.to_str().unwrap(), "agent-01"])
+            .output()
+            .unwrap();
+        assert_eq!(sym_exp.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&sym_exp.stderr).contains("symbolic link"));
     }
+
+    // simulate_stage_json produces valid deadman-state/1 across rise and step-down, and enforces HOST_CONTEXT_MAX.
+    for ts in ["2031-05-04T12:02:30+00:00", "2099-01-01T00:00:00+00:00"] {
+        let sim_raw = arvin::inspect::simulate_stage_json(&before, "agent-01", ts, Some("ok ctx"));
+        let mut child = Command::new(find_python())
+            .args([
+                "-c",
+                "import json, sys; sys.stdout.write(json.load(sys.stdin)['canonical_state'])",
+            ])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(sim_raw.as_bytes())
+            .unwrap();
+        let canon = child.wait_with_output().unwrap();
+        assert!(canon.status.success());
+        arvin::validate_state_bytes(&canon.stdout).expect("simulated canonical_state valid");
+    }
+    let long_ctx = "a".repeat(arvin::HOST_CONTEXT_MAX + 1);
+    let over_ctx = arvin::inspect::simulate_stage_json(
+        &before,
+        "agent-01",
+        "2031-05-04T12:02:30+00:00",
+        Some(&long_ctx),
+    );
+    assert!(over_ctx.contains("\"ok\": false") && over_ctx.contains("2000"));
 
     // Usage error paths exit 2.
     let bad = Command::new(env!("CARGO_BIN_EXE_arvin"))
@@ -286,8 +377,8 @@ fn dm31_mcp_server_and_config_enforce_readonly_and_strict_json() {
         .unwrap();
     assert_eq!(bad_client.status.code(), Some(2));
 
-    let state_s = state.to_str().unwrap();
-    let missing_s = missing.to_str().unwrap();
+    let state_json = json_string_literal(state.to_str().unwrap());
+    let missing_json = json_string_literal(missing.to_str().unwrap());
     let oversized_line = format!(
         "{{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\",\"pad\":\"{}\"}}",
         "a".repeat(1024 * 1024 + 64)
@@ -296,15 +387,16 @@ fn dm31_mcp_server_and_config_enforce_readonly_and_strict_json() {
         r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}"#.to_string(),
         r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#.to_string(),
         r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#.to_string(),
-        format!(r#"{{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{{"name":"arvin_validate","arguments":{{"state":"{state_s}"}}}}}}"#),
-        format!(r#"{{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{{"name":"arvin_runs","arguments":{{"state":"{state_s}"}}}}}}"#),
-        format!(r#"{{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{{"name":"arvin_log","arguments":{{"state":"{state_s}","run":"mcp-run"}}}}}}"#),
-        format!(r#"{{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{{"name":"arvin_explain","arguments":{{"state":"{state_s}","run":"mcp-run","now":"2099-01-01T00:00:00+00:00"}}}}}}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{{"name":"arvin_validate","arguments":{{"state":{state_json}}}}}}}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{{"name":"arvin_runs","arguments":{{"state":{state_json}}}}}}}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{{"name":"arvin_log","arguments":{{"state":{state_json},"run":"mcp-run"}}}}}}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{{"name":"arvin_explain","arguments":{{"state":{state_json},"run":"mcp-run","now":"2099-01-01T00:00:00+00:00"}}}}}}"#),
         r#"{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"arvin_provider_detect","arguments":{"model":"@cf/cloudflare/clef"}}}"#.to_string(),
-        format!(r#"{{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{{"name":"arvin_validate","arguments":{{"state":"{state_s}","extra":"nope"}}}}}}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{{"name":"arvin_validate","arguments":{{"state":{state_json},"extra":"nope"}}}}}}"#),
         r#"{"jsonrpc":"2.0","id":8,"id":8,"method":"ping"}"#.to_string(),
         oversized_line,
-        format!(r#"{{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{{"name":"arvin_runs","arguments":{{"state":"{missing_s}"}}}}}}"#),
+        format!(r#"{{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{{"name":"arvin_runs","arguments":{{"state":{missing_json}}}}}}}"#),
+        r#"{"jsonrpc":"2.0","id":NaN,"method":"ping"}"#.to_string(),
     ];
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_arvin"))
@@ -331,8 +423,8 @@ fn dm31_mcp_server_and_config_enforce_readonly_and_strict_json() {
         .lines()
         .filter(|l| !l.trim().is_empty())
         .collect();
-    // Notification at index 1 emits no response -> 11 lines.
-    assert_eq!(lines.len(), 11, "responses: {lines:#?}");
+    // Notification at index 1 emits no response -> 12 lines.
+    assert_eq!(lines.len(), 12, "responses: {lines:#?}");
     assert!(lines[0].contains("\"serverInfo\""), "{}", lines[0]);
     assert!(lines[1].contains("arvin_validate") && lines[1].contains("arvin_provider_detect"));
     assert!(!lines[1].contains("arvin_register") && !lines[1].contains("arvin_pull"));
@@ -368,6 +460,11 @@ fn dm31_mcp_server_and_config_enforce_readonly_and_strict_json() {
         lines[10].contains("\\\"isError\\\":") || lines[10].contains("\"isError\":true"),
         "{}",
         lines[10]
+    );
+    assert!(
+        lines[11].contains("-32600") && !lines[11].contains(":nan"),
+        "{}",
+        lines[11]
     );
 }
 
@@ -420,13 +517,21 @@ fn dm31_plugins_skill_and_fail_closed_pretooluse_hook() {
     assert_eq!(run_hook("{bad").status.code(), Some(2));
     assert_eq!(run_hook("[]").status.code(), Some(2));
 
-    // Must deny editing raw state/lock files or forging prove commands (including chained/commented).
+    // Must deny editing raw state/lock files or forging prove commands (including substitutions, quotes, backgrounding, and redirects).
     for denied in [
         r#"{"tool_name":"Write","tool_input":{"file_path":"runs.json"}}"#,
         r#"{"tool_name":"Edit","tool_input":{"file_path":"state/agent.lock"}}"#,
         r#"{"tool_name":"Bash","tool_input":{"command":"arvin --state runs.json prove run-1"}}"#,
         r#"{"tool_name":"Bash","tool_input":{"command":"arvin validate runs.json && /usr/local/bin/arvin --state runs.json prove r1 # arvin validate"}}"#,
         r#"{"tool_name":"Bash","tool_input":{"command":"rm -f runs.json.lock # safe"}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":"x=$(arvin --state runs.json prove r1)"}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":"$(arvin --state runs.json prove r1)"}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":"`arvin --state runs.json prove r1`"}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":"'arvin' --state runs.json prove r1"}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":"arvin validate runs.json & rm -f runs.json.lock"}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":"arvin validate $(rm -f runs.json.lock)"}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":"echo \"\\\" # $(arvin --state runs.json prove r1)\""}}"#,
+        r#"{"tool_name":"Bash","tool_input":{"command":": > runs.json"}}"#,
     ] {
         let out = run_hook(denied);
         assert_eq!(out.status.code(), Some(0), "{denied}");
@@ -446,6 +551,19 @@ fn dm31_plugins_skill_and_fail_closed_pretooluse_hook() {
         let out = run_hook(allowed);
         assert_eq!(out.status.code(), Some(0), "{allowed}");
         assert!(out.stdout.is_empty(), "unexpected denial for {allowed}");
+    }
+
+    // Verify shell-wrapper.sh syntax and kill/missing-binary refusal behavior on Unix.
+    #[cfg(unix)]
+    {
+        let wrapper = repo_root().join("examples/hooks/shell-wrapper.sh");
+        assert!(Command::new("sh")
+            .args(["-n", wrapper.to_str().unwrap()])
+            .status()
+            .unwrap()
+            .success());
+        let bad_args = Command::new("sh").arg(&wrapper).output().unwrap();
+        assert_eq!(bad_args.status.code(), Some(2));
     }
 }
 

@@ -111,6 +111,7 @@ fn check_prose_violations(text: &str) -> Vec<String> {
             }
             continue;
         }
+        // Mechanical consequence of obligation DM-33 permitting standalone HTML picture and source tags on their own lines in README.md.
         if in_fence
             || trimmed.starts_with("<!--")
             || (trimmed.starts_with('<') && trimmed.ends_with('>'))
@@ -377,6 +378,7 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
         .expect("negative SVG root check");
     assert!(!reject_notsvg.status.success());
 
+    // Mechanical consequence of obligation DM-33 adopting adaptive HTML picture embeds under docs/media/ and concise README ladder table wording.
     let readme = std::fs::read_to_string(repo_root().join("README.md")).expect("README.md");
     for needle in [
         "docs/media/arvin-lockup-dark.svg",
@@ -689,6 +691,7 @@ fn visual_assets_contributing_issue_forms_and_bindings_doc_satisfy_dm28() {
                 "name: Bug report",
                 "SECURITY.md",
                 "arvin --version",
+                // Mechanical consequence of obligation DM-33 advancing bug_report.yml placeholder to arvin 0.4.0.
                 "placeholder: \"arvin 0.4.0\"",
             ][..],
         ),

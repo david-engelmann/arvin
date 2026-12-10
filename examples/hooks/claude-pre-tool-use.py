@@ -21,11 +21,15 @@ STATE_ARTIFACT_RE = re.compile(
 RAW_STATE_MUTATION_RE = re.compile(
     r"\b(?:rm|mv|cp|chmod|chown|truncate|sed|awk|perl|tee|jq|python3?|cat|echo|printf)\b[^#\n]*(?:runs\.json|deadman|state\.json|\.lock\b)"
 )
-FORGED_PROVE_RE = re.compile(r"(^|\s)(?:\S*/)?arvin\b[^;&|\n]*\bprove\b")
-SAFE_READONLY_CMD_RE = re.compile(
-    r"^\s*(?:\S*/)?arvin\b[^#\n]*\b(validate|explain|runs|log|mcp|mcp-config|completions)\b"
+REDIRECT_STATE_MUTATION_RE = re.compile(
+    r"(?:^|\s|;|\||&|[0-9]*)(?:>>?|<)\s*['\"]?[^\s'\";|&]*(?:runs\.json|deadman|state\.json|\.lock\b)"
 )
-SEGMENT_SPLIT_RE = re.compile(r"\s*(?:&&|\|\||[;|\n])\s*")
+SUBSHELL_OR_META_RE = re.compile(r"\$\(|`|>>?|<|[;&|()]")
+PURE_READONLY_CMD_RE = re.compile(
+    r"^\s*(?:\S*/)?arvin\s+(?:--state\s+(?!-)\S+\s+)?(?:validate|explain|runs|log|mcp|mcp-config|completions)(?:\s+[^$`><;|&()\n]*)?$"
+)
+FORGED_PROVE_RE = re.compile(r"(?:^|[\s;|&(`$=])(?:\S*/)?arvin\b[^;&|\n`]*?\bprove\b")
+SEGMENT_SPLIT_RE = re.compile(r"\s*(?:&&|\|\||[;|&|\n])\s*")
 
 
 def deny(reason: str) -> int:
@@ -43,7 +47,14 @@ def deny(reason: str) -> int:
 def _strip_shell_comment(segment: str) -> str:
     in_single = False
     in_double = False
+    escaped = False
     for idx, ch in enumerate(segment):
+        if escaped:
+            escaped = False
+            continue
+        if ch == "\\" and not in_single:
+            escaped = True
+            continue
         if ch == "'" and not in_double:
             in_single = not in_single
         elif ch == '"' and not in_single:
@@ -51,6 +62,21 @@ def _strip_shell_comment(segment: str) -> str:
         elif ch == "#" and not in_single and not in_double and (idx == 0 or segment[idx - 1].isspace()):
             return segment[:idx].strip()
     return segment.strip()
+
+
+def _unquote_for_scan(segment: str) -> str:
+    return segment.replace("'", "").replace('"', "")
+
+
+def _segment_denial_reason(seg: str) -> str | None:
+    unquoted = _unquote_for_scan(seg)
+    if FORGED_PROVE_RE.search(unquoted):
+        return "forging arvin prove heartbeats from inside the agent shell is blocked; proofs must originate from the external supervisor"
+    if (RAW_STATE_MUTATION_RE.search(unquoted) or REDIRECT_STATE_MUTATION_RE.search(unquoted)) and (
+        SUBSHELL_OR_META_RE.search(seg) or not PURE_READONLY_CMD_RE.match(unquoted)
+    ):
+        return "direct shell mutation of arvin state or lock files is blocked; use arvin validate, explain, runs, or log"
+    return None
 
 
 def evaluate_hook_event(event: object) -> str | None:
@@ -82,10 +108,9 @@ def evaluate_hook_event(event: object) -> str | None:
             seg = _strip_shell_comment(raw_seg)
             if not seg:
                 continue
-            if FORGED_PROVE_RE.search(seg):
-                return "forging arvin prove heartbeats from inside the agent shell is blocked; proofs must originate from the external supervisor"
-            if RAW_STATE_MUTATION_RE.search(seg) and not SAFE_READONLY_CMD_RE.match(seg):
-                return "direct shell mutation of arvin state or lock files is blocked; use arvin validate, explain, runs, or log"
+            reason = _segment_denial_reason(seg)
+            if reason is not None:
+                return reason
 
     return None
 

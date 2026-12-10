@@ -64,8 +64,8 @@ options:
 const VALIDATE_USAGE: &str = "usage: arvin validate [-h] [state]";
 const VALIDATE_HELP: &str = "usage: arvin validate [-h] [state]\n\nStrictly validate a deadman-state/1 file without creating a lock file.\n\npositional arguments:\n  state       path to the deadman-state/1 state file (optional when --state is passed)\n\noptions:\n  -h, --help  show this help message and exit";
 
-const EXPLAIN_USAGE: &str = "usage: arvin explain [-h] [--now NOW] [state] run [now]";
-const EXPLAIN_HELP: &str = "usage: arvin explain [-h] [--now NOW] [state] run [now]\n\nCompute a non-mutating deterministic stage explanation for a run.\n\npositional arguments:\n  state       path to the state file (omit when --state is passed)\n  run         registered run identifier\n  now         ISO-8601 instant with numeric offset (defaults to UTC now)\n\noptions:\n  -h, --help  show this help message and exit\n  --now NOW   explicit ISO-8601 instant override";
+const EXPLAIN_USAGE: &str = "usage: arvin explain [-h] [state] run [now]";
+const EXPLAIN_HELP: &str = "usage: arvin explain [-h] [state] run [now]\n\nCompute a non-mutating deterministic stage explanation for a run.\n\npositional arguments:\n  state       path to the state file (omit when --state is passed)\n  run         registered run identifier\n  now         ISO-8601 instant with numeric offset (defaults to UTC now)\n\noptions:\n  -h, --help  show this help message and exit";
 
 const MCP_USAGE: &str = "usage: arvin mcp [-h]";
 const MCP_HELP: &str = "usage: arvin mcp [-h]\n\nServe read-only JSON-RPC 2.0 MCP tools on stdin/stdout.\n\noptions:\n  -h, --help  show this help message and exit";
@@ -980,7 +980,6 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
                 &format!("unrecognized arguments: {}", extras.join(" ")),
             ));
         }
-        let mut now_override: Option<String> = None;
         let mut pos: Vec<String> = Vec::new();
         let mut idx = 0usize;
         while idx < rest.len() {
@@ -995,23 +994,6 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
                     "arvin explain",
                     &ignored_help_value_message(val),
                 ));
-            }
-            if tok == "--now" {
-                if idx + 1 >= rest.len() {
-                    return Ok(parser_fail(
-                        EXPLAIN_USAGE,
-                        "arvin explain",
-                        &expected_one_argument_message("--now"),
-                    ));
-                }
-                now_override = Some(rest[idx + 1].clone());
-                idx += 2;
-                continue;
-            }
-            if let Some(val) = tok.strip_prefix("--now=") {
-                now_override = Some(val.to_string());
-                idx += 1;
-                continue;
             }
             if is_option_like(tok) {
                 return Ok(parser_fail(
@@ -1057,14 +1039,7 @@ fn dispatch(argv: &[String], os_argv: &[std::ffi::OsString]) -> Result<ExitCode,
                 ));
             }
         };
-        if now_override.is_some() && pos_now.is_some() {
-            return Ok(parser_fail(
-                EXPLAIN_USAGE,
-                "arvin explain",
-                "unrecognized arguments: duplicate now timestamp",
-            ));
-        }
-        let now_text = match now_override.or(pos_now) {
+        let now_text = match pos_now {
             Some(t) => t,
             None => format_instant(&now_utc()?)?,
         };
