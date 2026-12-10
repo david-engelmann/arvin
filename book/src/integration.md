@@ -38,3 +38,5 @@ if stage in ("cut budget", "kill"):
 if stage == "kill":
     raise SystemExit("agent-42 reached latched kill")
 ```
+
+For a complete runnable walkthrough verified end to end on Ubuntu 24.04 uniting `arvin`, `ironpost`, `nightlatch`, and `mayflybox`, see [Four-Tool Suite Composition](https://david-engelmann.github.io/mayflybox/suite-composition.html) and [`examples/suite-composition/run.py`](https://github.com/david-engelmann/mayflybox/blob/main/examples/suite-composition/run.py).
