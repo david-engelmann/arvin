@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "arvin"
-version = "0.4.0"
+version = "0.4.1"
 description = "A staged cutoff for agent runs, where a run keeps its tools, budget, and sandbox only while it keeps proving progress. Three triggers move the stage, an operator pull, a budget ceiling, and missed proofs."
 readme = "README.md"
 license = { text = "MIT" }

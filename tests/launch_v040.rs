@@ -114,21 +114,22 @@ fn dm30_supply_chain_and_workflows_are_pinned_and_complete() {
 
 #[test]
 fn dm30_installers_homebrew_and_bench_are_valid() {
+    // Mechanical consequence of v0.4.1 patch release parity.
     let sh = read("install.sh");
-    assert!(sh.contains("VERSION=\"v0.4.0\""));
+    assert!(sh.contains("VERSION=\"v0.4.1\""));
     assert!(!sh.contains("prebuilt macOS archives target aarch64-apple-darwin"));
     assert!(sh.contains("mv -f"));
     assert!(sh.contains("*[!0-9a-f]*"));
 
     let ps1 = read("install.ps1");
-    assert!(ps1.contains("[string]$Version = \"v0.4.0\""));
+    assert!(ps1.contains("[string]$Version = \"v0.4.1\""));
     assert!(ps1.contains("SHA256SUMS.txt"));
     assert!(ps1.contains("Get-FileHash -LiteralPath $archivePath -Algorithm SHA256"));
     assert!(ps1.contains("arvin.exe"));
 
     let rb = read("packaging/homebrew/arvin.rb");
     assert!(rb.contains("class Arvin < Formula"));
-    assert!(rb.contains("version \"0.4.0\""));
+    assert!(rb.contains("version \"0.4.1\""));
     assert!(rb.contains("aarch64-apple-darwin.tar.gz"));
     assert!(rb.contains("x86_64-apple-darwin.tar.gz"));
     assert!(rb.contains("aarch64-unknown-linux-gnu.tar.gz"));
@@ -476,7 +477,7 @@ fn dm31_plugins_skill_and_fail_closed_pretooluse_hook() {
         ".cursor-plugin/plugin.json",
     ] {
         let text = read(manifest);
-        assert!(text.contains("\"0.4.0\""), "{manifest} missing 0.4.0");
+        assert!(text.contains("\"0.4.1\""), "{manifest} missing 0.4.1");
         assert!(text.contains("\"arvin\""), "{manifest} missing arvin");
         assert!(
             text.contains("./docs/media/icon.png"),

@@ -1588,8 +1588,8 @@ def test_dm26_version_and_pep561_type_stubs(tmp_path):
     import sys
     import zipfile
 
-    # Mechanical consequence of obligation DM-33 advancing package version parity to 0.4.0.
-    assert arvin.__version__ == "0.4.0"
+    # Mechanical consequence of v0.4.1 patch release parity.
+    assert arvin.__version__ == "0.4.1"
     assert "__version__" in arvin.__all__
     pkg_dir = Path(arvin.__file__).resolve().parent
     assert (pkg_dir / "py.typed").is_file()
@@ -1615,7 +1615,8 @@ def test_dm26_version_and_pep561_type_stubs(tmp_path):
         cwd=str(repo_root),
         check=True,
     )
-    wheels = list(wheel_dir.glob("arvin-0.4.0-*.whl"))
+    # Mechanical consequence of v0.4.1 patch release parity.
+    wheels = list(wheel_dir.glob("arvin-0.4.1-*.whl"))
     assert len(wheels) == 1, wheels
     with zipfile.ZipFile(wheels[0]) as zf:
         names = set(zf.namelist())

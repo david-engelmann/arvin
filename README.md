@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/arvin-lockup-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/media/arvin-lockup-light.svg">
-  <img alt="arvin v0.4.0 brand lockup" src="docs/media/arvin-lockup-dark.svg" width="960">
+  <img alt="arvin v0.4.1 brand lockup" src="docs/media/arvin-lockup-dark.svg" width="960">
 </picture>
 
 [![CI](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/arvin/actions/workflows/ci.yml)
@@ -13,7 +13,7 @@
 [![docs.rs](https://docs.rs/arvin/badge.svg)](https://docs.rs/arvin)
 [![Handbook](https://img.shields.io/badge/handbook-github%20pages-f59e0b.svg)](https://david-engelmann.github.io/arvin/)
 [![Playground](https://img.shields.io/badge/playground-wasm32-ef4444.svg)](https://david-engelmann.github.io/arvin/playground/)
-[![Release](https://img.shields.io/badge/release-v0.4.0-blue.svg)](https://github.com/david-engelmann/arvin/releases/tag/v0.4.0)
+[![Release](https://img.shields.io/badge/release-v0.4.1-blue.svg)](https://github.com/david-engelmann/arvin/releases/tag/v0.4.1)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Deterministic staged kill switch and safety ladder for autonomous agent runs.**
@@ -25,12 +25,12 @@
 Arvin gives every autonomous run a bounded lease on tools, budget, and execution. A host supervisor registers the run, posts periodic progress proofs and spend reports into one locked `deadman-state/1` state file, and polls the evaluated rung (`none`, `warn`, `throttle`, `cut tools`, `cut budget`, `kill`) before granting further capabilities. Upward escalations act immediately, downward recovery waits for two consecutive clean evaluations, and `kill` latches forever. The `deadman-state/1` format identifier is a legacy permanent wire name that remains stable across all releases.
 
 <div align="center">
-  <img src="docs/media/demo.gif" alt="arvin v0.4.0 interactive CLI lifecycle demo" width="840">
+  <img src="docs/media/demo.gif" alt="arvin v0.4.1 interactive CLI lifecycle demo" width="840">
 </div>
 
 ## Install
 
-Install from Cargo, PyPI, `cargo-binstall`, Homebrew, POSIX `install.sh`, Windows `install.ps1`, or prebuilt archives on the [v0.4.0 release](https://github.com/david-engelmann/arvin/releases/tag/v0.4.0).
+Install from Cargo, PyPI, `cargo-binstall`, Homebrew, POSIX `install.sh`, Windows `install.ps1`, or prebuilt archives on the [v0.4.0 release](https://github.com/david-engelmann/arvin/releases/tag/v0.4.1).
 
 ```sh
 # Rust binary and library
@@ -44,7 +44,7 @@ cargo binstall arvin
 brew install david-engelmann/tap/arvin
 
 # Checksum-verified POSIX shell installer (Linux and macOS ARM64/x86_64)
-curl -fsSL https://raw.githubusercontent.com/david-engelmann/arvin/v0.4.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/david-engelmann/arvin/v0.4.1/install.sh | sh
 
 # Source build from a local checkout
 cargo install --path .
@@ -53,10 +53,10 @@ cargo install --path .
 Windows PowerShell installer with `SHA-256` verification
 
 ```powershell
-irm https://raw.githubusercontent.com/david-engelmann/arvin/v0.4.0/install.ps1 | iex
+irm https://raw.githubusercontent.com/david-engelmann/arvin/v0.4.1/install.ps1 | iex
 ```
 
-Published Linux binary and Python wheel artifacts target `arvin-v0.4.0-x86_64-unknown-linux-gnu.tar.gz`, `arvin-v0.4.0-aarch64-unknown-linux-gnu.tar.gz`, `arvin-v0.4.0-aarch64-apple-darwin.tar.gz`, `arvin-v0.4.0-x86_64-apple-darwin.tar.gz`, `arvin-v0.4.0-x86_64-pc-windows-msvc.zip`, and `arvin-0.4.0-cp39-abi3-manylinux_2_34_x86_64.whl` alongside `SHA256SUMS.txt` and SLSA build provenance attestations.
+Published Linux binary and Python wheel artifacts target `arvin-v0.4.1-x86_64-unknown-linux-gnu.tar.gz`, `arvin-v0.4.1-aarch64-unknown-linux-gnu.tar.gz`, `arvin-v0.4.1-aarch64-apple-darwin.tar.gz`, `arvin-v0.4.1-x86_64-apple-darwin.tar.gz`, `arvin-v0.4.1-x86_64-pc-windows-msvc.zip`, and `arvin-0.4.1-cp39-abi3-manylinux_2_34_x86_64.whl` alongside `SHA256SUMS.txt` and SLSA build provenance attestations.
 
 ## Quickstart
 

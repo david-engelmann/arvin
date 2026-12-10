@@ -8,7 +8,7 @@ verifies the archive SHA-256 digest before extraction, and installs
 arvin.exe into the destination directory.
 
 .PARAMETER Version
-Release tag to install, as vX.Y.Z or X.Y.Z. Defaults to v0.4.0.
+Release tag to install, as vX.Y.Z or X.Y.Z. Defaults to v0.4.1.
 
 .PARAMETER BinDir
 Destination directory. Defaults to $env:CARGO_HOME\bin or $HOME\.cargo\bin.
@@ -19,7 +19,7 @@ Release download base URL. Accepts file:// URLs or local directories for offline
 
 [CmdletBinding()]
 param(
-    [string]$Version = "v0.4.0",
+    [string]$Version = "v0.4.1",
     [string]$BinDir = "",
     [string]$BaseUrl = ""
 )

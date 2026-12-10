@@ -4,7 +4,7 @@ set -eu
 
 REPO="david-engelmann/arvin"
 BIN_NAME="arvin"
-VERSION="v0.4.0"
+VERSION="v0.4.1"
 BASE_URL=""
 BIN_DIR=""
 TARGET_OVERRIDE=""
@@ -14,7 +14,7 @@ usage() {
 Usage: install.sh [options]
 
 Options:
-  --version TAG     Release tag to install (default: v0.4.0)
+  --version TAG     Release tag to install (default: v0.4.1)
   --bin-dir DIR     Destination directory for binary (default: ~/.cargo/bin)
   --base-url URL    Override release download base URL (for offline or mirror testing)
   --target TRIPLE   Override target triple detection
