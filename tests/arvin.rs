@@ -2220,16 +2220,71 @@ fn xval_many_stage_records_before_many_live_spends_read_clean_in_linear_time() {
     let dir = TestDir::new("xval-scale");
     std::fs::write(state_path(&dir), &document).unwrap();
     let switch = make_switch(&dir);
-    let started = std::time::Instant::now();
+    arvin::reset_join_operation_steps();
     let records = switch.log(&text("run-a")).expect("the log reads clean");
-    let elapsed = started.elapsed();
-    assert_eq!(records.len(), stage_records + spend_records + 1);
+    let full_steps = arvin::join_operation_steps();
+    let total_records = stage_records + spend_records + 1;
+    assert_eq!(records.len(), total_records);
     assert!(
-        elapsed < std::time::Duration::from_secs(12),
-        "the joined read took {elapsed:?}, over the 12 second bound the \
-         linear reader meets and the per record rescan exceeds"
+        full_steps <= total_records * 3,
+        "linear join pass performed {full_steps} steps for {total_records} records"
     );
     assert_eq!(state_bytes(&dir), document.as_bytes());
+
+    let measure_steps = |tag: &str, count: usize| -> usize {
+        let mut doc = String::with_capacity((2 * count + 2) * 320);
+        doc.push_str(
+            "{\n  \"format\": \"deadman-state/1\",\n  \"runs\": [\n    {\n      \
+             \"id\": \"run-a\",\n      \
+             \"registered_at\": \"2031-05-04T12:00:00+00:00\",\n      \
+             \"proof_interval_seconds\": 60,\n      \"missed_proof_limit\": 5,\n      \
+             \"soft_ceiling\": null,\n      \"hard_ceiling\": null,\n      \
+             \"spend_total\": 0,\n      \"last_proof_at\": null,\n      \
+             \"stage\": \"warn\",\n      \"clear_streak\": 0,\n      \
+             \"killed\": false,\n      \"log\": [\n",
+        );
+        let mut s = 1usize;
+        doc.push_str(
+            "        {\n          \"seq\": 1,\n          \"kind\": \"registered\",\n          \
+             \"at\": \"2031-05-04T12:00:00+00:00\",\n          \"stage\": \"none\",\n          \
+             \"reasons\": [],\n          \"model_name\": null,\n          \
+             \"model_confidence\": null,\n          \"fallback_taken\": null\n        },\n",
+        );
+        for _ in 0..count {
+            s += 1;
+            doc.push_str(&format!(
+                "        {{\n          \"seq\": {s},\n          \"kind\": \"stage\",\n          \
+                 \"at\": \"2031-05-04T12:01:01+00:00\",\n          \"stage\": \"warn\",\n          \
+                 \"reasons\": [\"missed proofs\"],\n          \"model_name\": null,\n          \
+                 \"model_confidence\": null,\n          \"fallback_taken\": null\n        }},\n"
+            ));
+        }
+        for _ in 0..count {
+            s += 1;
+            doc.push_str(&format!(
+                "        {{\n          \"seq\": {s},\n          \"kind\": \"spend\",\n          \
+                 \"at\": \"2031-05-04T12:00:00+00:00\",\n          \"stage\": \"warn\",\n          \
+                 \"reasons\": [],\n          \"model_name\": null,\n          \
+                 \"model_confidence\": null,\n          \"fallback_taken\": null\n        }},\n"
+            ));
+        }
+        let comma = doc.rfind("},\n").expect("trailing record");
+        doc.replace_range(comma..comma + 2, "}\n");
+        doc.push_str("      ]\n    }\n  ]\n}\n");
+        let sub = TestDir::new(tag);
+        std::fs::write(state_path(&sub), &doc).unwrap();
+        let sw = make_switch(&sub);
+        arvin::reset_join_operation_steps();
+        let recs = sw.log(&text("run-a")).expect("clean read");
+        assert_eq!(recs.len(), 2 * count + 1);
+        arvin::join_operation_steps()
+    };
+    let small_steps = measure_steps("xval-scale-small", 2_000);
+    let large_steps = measure_steps("xval-scale-large", 8_000);
+    assert!(
+        large_steps <= small_steps * 5,
+        "4x log size scaled steps from {small_steps} to {large_steps}, suggesting super-linear rescanning"
+    );
 }
 
 /// Lifecycle control. Writer produced states read clean at
