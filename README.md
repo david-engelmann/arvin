@@ -115,7 +115,7 @@ Inspect `deadman-state/1` state JSON, test duplicate-key strict parsing, simulat
 
 ### Composing the runtime defense stack
 
-Arvin carries zero dependencies on sibling tools and signals no OS processes directly. Hosts compose it cleanly as the final rung alongside `ironpost` (pre-call firewall), `nightlatch` (capability secrets broker), and `mayflybox` (disposable Linux sandbox).
+Arvin carries zero dependencies on sibling tools and signals no OS processes directly. Hosts compose it cleanly as the final rung alongside `ironpost` (pre-call firewall), `nightlatch` (capability secrets broker), and `mayflybox` (disposable Linux sandbox). See [Four-Tool Suite Composition](https://david-engelmann.github.io/mayflybox/suite-composition.html) and the runnable [composition script](https://github.com/david-engelmann/mayflybox/blob/main/examples/suite-composition/run.py) verified end to end on Ubuntu 24.04.
 
 <div align="center">
 
