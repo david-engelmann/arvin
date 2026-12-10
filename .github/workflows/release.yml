@@ -165,13 +165,22 @@ jobs:
         with:
           toolchain: "1.91.1"
           targets: ${{ matrix.target }}
+      - name: Install zigbuild toolchain for glibc 2.28 compatibility on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: python -m pip install --user cargo-zigbuild ziglang
       - name: Build release binary and package archive
         env:
           TARGET_TRIPLE: ${{ matrix.target }}
           ARCHIVE_KIND: ${{ matrix.archive }}
         shell: bash
         run: |
-          cargo build --release --locked --bin arvin --target "$TARGET_TRIPLE"
+          if [ "$(uname -s)" = "Linux" ]; then
+            export PATH="$HOME/.local/bin:$PATH"
+            cargo zigbuild --release --locked --bin arvin --target "${TARGET_TRIPLE}.2.28"
+          else
+            cargo build --release --locked --bin arvin --target "$TARGET_TRIPLE"
+          fi
           python - <<'PY'
           import hashlib, os, pathlib, tarfile, tomllib, zipfile
           ver = tomllib.loads(pathlib.Path("Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
@@ -389,6 +398,16 @@ jobs:
       - name: Assemble SHA256SUMS.txt
         shell: bash
         run: |
+          python - <<'PY'
+          import hashlib, pathlib
+          root = pathlib.Path("release-assets")
+          for p in sorted(root.iterdir()):
+              if p.is_file() and (p.name.endswith(".whl") or p.name.endswith(".tar.gz") or p.name.endswith(".zip")):
+                  sha = root / f"{p.name}.sha256"
+                  if not sha.exists():
+                      digest = hashlib.sha256(p.read_bytes()).hexdigest()
+                      sha.write_text(f"{digest}  {p.name}\n", encoding="utf-8", newline="\n")
+          PY
           cat release-assets/*.sha256 | tr -d '\r' | sort -k2 > release-assets/SHA256SUMS.txt
           test -s release-assets/SHA256SUMS.txt
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8

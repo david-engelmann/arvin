@@ -1138,7 +1138,8 @@ fn portability_workflow_carries_the_fleet_credential_hygiene() {
     assert!(!port_text.contains("write-all"));
     assert!(!port_text.contains("contents: write"));
     let checkouts = port_text.matches("actions/checkout@").count();
-    assert_eq!(checkouts, 4);
+    // Mechanical consequence of P1-1 adding the Linux glibc-2.28 compatibility build job to portability.yml.
+    assert_eq!(checkouts, 5);
     assert_eq!(
         port_text.matches("persist-credentials: false").count(),
         checkouts

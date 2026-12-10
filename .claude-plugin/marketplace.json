@@ -1,0 +1,17 @@
+{
+  "name": "arvin",
+  "owner": {
+    "name": "david-engelmann",
+    "url": "https://github.com/david-engelmann"
+  },
+  "metadata": {
+    "description": "The arvin plugin, listed from the repository that builds it."
+  },
+  "plugins": [
+    {
+      "name": "arvin",
+      "source": "./",
+      "description": "Read-only deadman-state/1 watchdog inspector and System One provider MCP server for agent run safety."
+    }
+  ]
+}

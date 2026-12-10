@@ -22,7 +22,7 @@
 
 </div>
 
-Arvin gives every autonomous run a bounded lease on tools, budget, and execution. A host supervisor registers the run, posts periodic progress proofs and spend reports into one locked `deadman-state/1` state file, and polls the evaluated rung (`none`, `warn`, `throttle`, `cut tools`, `cut budget`, `kill`) before granting further capabilities. Upward escalations act immediately, downward recovery waits for two consecutive clean evaluations, and `kill` latches forever.
+Arvin gives every autonomous run a bounded lease on tools, budget, and execution. A host supervisor registers the run, posts periodic progress proofs and spend reports into one locked `deadman-state/1` state file, and polls the evaluated rung (`none`, `warn`, `throttle`, `cut tools`, `cut budget`, `kill`) before granting further capabilities. Upward escalations act immediately, downward recovery waits for two consecutive clean evaluations, and `kill` latches forever. The `deadman-state/1` format identifier is a legacy permanent wire name that remains stable across all releases.
 
 <div align="center">
   <img src="docs/media/demo.gif" alt="arvin v0.4.0 interactive CLI lifecycle demo" width="840">
@@ -146,6 +146,7 @@ Optional System One judge consultations (`--judge`, `--judge-fixture`, or Python
 Run `arvin mcp` for a strictly read-only line-delimited JSON-RPC 2.0 stdio server (`arvin_validate`, `arvin_runs`, `arvin_explain`, `arvin_log`, `arvin_provider_detect`) with 1 MiB line bounds and strict duplicate-key rejection. Generate ready-to-paste client configs or load bundled manifests from `.claude-plugin/`, `.codex-plugin/`, `.cursor-plugin/`, and `skills/arvin/SKILL.md`.
 
 ```sh
+/plugin install arvin --marketplace david-engelmann/arvin
 arvin mcp-config claude-code
 arvin mcp-config codex
 arvin mcp-config cursor

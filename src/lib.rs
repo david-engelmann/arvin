@@ -278,7 +278,7 @@ pub use inspect::{
     explain_state_file, log_from_file, read_regular_checked, runs_from_file, validate_state_file,
 };
 pub use instant::{format_instant, parse_instant, Instant};
-pub use join::Record;
+pub use join::{join_operation_steps, reset_join_operation_steps, Record};
 pub use providers::{
     cloudflare_endpoint, cloudflare_route_model, detect_provider, format_provider_request,
     normalize_provider_reply, wire_model_name, DecisionProvider,

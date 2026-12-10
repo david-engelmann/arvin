@@ -15,6 +15,25 @@ use crate::{
     RUN_KEYS_WITH_CARRY, SPEND_MAX, STAGES, TRIGGERS, VERDICT_LABELS,
 };
 
+thread_local! {
+    static JOIN_OPERATION_STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[inline]
+fn count_join_step() {
+    JOIN_OPERATION_STEPS.with(|c| c.set(c.get().saturating_add(1)));
+}
+
+#[doc(hidden)]
+pub fn reset_join_operation_steps() {
+    JOIN_OPERATION_STEPS.with(|c| c.set(0));
+}
+
+#[doc(hidden)]
+pub fn join_operation_steps() -> usize {
+    JOIN_OPERATION_STEPS.with(|c| c.get())
+}
+
 /// One decision log record. The three reserved model fields
 /// stand in every record, and the two sibling fields of DM-17
 /// stand only in the extended shape of a stage record that
@@ -512,6 +531,7 @@ fn validate_history_against_standing(
     let mut first_kill: Option<usize> = None;
     let mut live_spend_bounds: (Option<usize>, Option<usize>) = (None, None);
     for (position, record) in log.iter().enumerate() {
+        count_join_step();
         if first_kill.is_none() && record.stage == "kill" {
             first_kill = Some(position);
         }
@@ -530,6 +550,7 @@ fn validate_history_against_standing(
     // tracked for the step down floor the join now imposes.
     let mut last_stage_instant: Option<Instant> = None;
     for (position, record) in log.iter().enumerate() {
+        count_join_step();
         if position > 0 && record.kind == "registered" {
             return Err(corrupt(format!(
                 "run {id_repr} carries a second registered record at sequence {}",
